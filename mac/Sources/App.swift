@@ -1,0 +1,543 @@
+import AppKit
+import AVFoundation
+import WebKit
+import ServiceManagement
+
+@MainActor
+private final class StageWindow: NSWindow {
+    var exitStage: (() -> Bool)?
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown && event.keyCode == 53 && exitStage?() == true {return}
+        super.sendEvent(event)
+    }
+}
+
+@main
+@MainActor
+final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate {
+    let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/零一")
+    let prefs = UserDefaults.standard
+    private var panel: StageWindow!
+    private var web: WKWebView!
+    private var status: NSStatusItem!
+    private var micMenu = NSMenuItem()
+    private var loginMenu = NSMenuItem()
+    private var brain: Worker?
+    private var ear: Worker?
+    private var synth: Process?
+    private let speech = VoiceOutput()
+    private var talking: Bool {phase=="speaking"}
+    private var timer: Task<Void,Never>?
+    private var fallback: Task<Void,Never>?
+    private var pure = false
+    private var wasHidden=false
+    private var initialRect: NSRect?
+    private var manualStage = false
+    private var mood: Int { prefs.integer(forKey:"mood") }
+    private var closing = false
+    private var webReady = false
+    private var brainReady = false
+    private var earReady = false
+    private var locked = false
+    private var capturing = false
+    private var micState = "loading"
+    private var phase = "idle"
+    private var pending = false
+    private var fromVoice = false
+    private var turn = 0
+    private var spoken = ""
+    private var stats: [String:Any] = [:]
+    private var lastMessage = ""
+    private var timerEnd: Date?
+    private lazy var microphone = Microphone { [weak self] level in self?.meter(level) }
+    private var wantsVoice: Bool { prefs.bool(forKey:"voice") }
+    private var readAloud: Bool { prefs.bool(forKey:"speak") }
+
+    static func main() {
+        signal(SIGPIPE,SIG_IGN)
+        let app = NSApplication.shared
+        let delegate = LingYi()
+        app.delegate = delegate
+        app.setActivationPolicy(.regular)
+        withExtendedLifetime(delegate) { app.run() }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        prefs.register(defaults:["voice":true,"speak":true])
+        NSApp.appearance = NSAppearance(named:.darkAqua)
+        menus()
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.userContentController.add(self,name:"lingyi")
+        web = WKWebView(frame:.zero,configuration:config)
+        web.navigationDelegate = self
+        web.underPageBackgroundColor = .black
+        panel = StageWindow(contentRect:NSRect(x:0,y:0,width:1140,height:762),
+                         styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],
+                         backing:.buffered,defer:false)
+        panel.exitStage={ [weak self] in
+            guard let self,self.pure else {return false}
+            self.endStage()
+            return true
+        }
+        panel.title="零一"
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.backgroundColor = NSColor(white:0.023,alpha:1)
+        panel.isReleasedWhenClosed = false
+        panel.minSize=NSSize(width:750,height:570)
+        panel.contentView=web
+        panel.delegate=self
+        panel.center()
+        panel.setFrameAutosaveName("LingYiWindow")
+        guard let folder=Bundle.main.resourceURL else { NSApp.terminate(nil);return }
+        let page=folder.appendingPathComponent("Web/index.html")
+        web.loadFileURL(page,allowingReadAccessTo:page.deletingLastPathComponent())
+        present()
+        let d=DistributedNotificationCenter.default()
+        d.addObserver(self,selector:#selector(lock),name:NSNotification.Name("com.apple.screenIsLocked"),object:nil)
+        d.addObserver(self,selector:#selector(unlock),name:NSNotification.Name("com.apple.screenIsUnlocked"),object:nil)
+        let space=NSWorkspace.shared.notificationCenter
+        space.addObserver(self,selector:#selector(lock),name:NSWorkspace.sessionDidResignActiveNotification,object:nil)
+        space.addObserver(self,selector:#selector(unlock),name:NSWorkspace.sessionDidBecomeActiveNotification,object:nil)
+        space.addObserver(self,selector:#selector(sleepMac),name:NSWorkspace.willSleepNotification,object:nil)
+        space.addObserver(self,selector:#selector(resumeMac),name:NSWorkspace.didWakeNotification,object:nil)
+        launch()
+    }
+
+    private func launch() {
+        guard let folder=Bundle.main.resourceURL else { return }
+        do {
+            speech.level = { [weak self] value in
+                self?.event("output",["value":value])
+            }
+            speech.connect(home:root,resources:folder)
+            brain = try Worker(script:"assistant01.py",home:root,resources:folder) { [weak self] in self?.handleBrain($0) }
+            ear = try Worker(script:"listen.py",home:root,resources:folder) { [weak self] in self?.handleEar($0) }
+        } catch { problem("运行环境未就绪，请重新运行安装脚本。") }
+    }
+
+    @objc func present() {
+        guard !locked else { return }
+        if panel.isMiniaturized {panel.deminiaturize(nil)}
+        NSApp.activate(ignoringOtherApps:true)
+        panel.makeKeyAndOrderFront(nil)
+        event("visibility",["visible":true])
+    }
+    func applicationShouldHandleReopen(_ sender: NSApplication,hasVisibleWindows flag: Bool)->Bool { present();return true }
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        event("visibility",["visible":panel.occlusionState.contains(.visible)])
+    }
+    func windowWillClose(_ notification: Notification) {restore();event("visibility",["visible":false])}
+
+    private func item(_ name:String,_ action:Selector,_ key:String="")->NSMenuItem {
+        let i=NSMenuItem(title:name,action:action,keyEquivalent:key)
+        i.target=self
+        return i
+    }
+    private func menus(){
+        let bar=NSMenu()
+        let main=NSMenu()
+        main.addItem(item("显示零一",#selector(present)))
+        main.addItem(item("开始说话",#selector(talk),"j"))
+        main.addItem(item("停止回答",#selector(endStage),"." ))
+        main.addItem(item("切换纯动效",#selector(toggleStage),"k"))
+        main.addItem(item("更换形态",#selector(changeMood),"l"))
+        main.addItem(item("新对话",#selector(clear),"n"))
+        main.addItem(.separator())
+        main.addItem(withTitle:"隐藏零一",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
+        main.addItem(withTitle:"关闭窗口",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
+        main.addItem(withTitle:"退出零一",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        bar.addItem(withTitle:"零一",action:nil,keyEquivalent:"").submenu=main
+        let edit=NSMenu(title:"编辑")
+        for (n,k,s) in [("撤销","z","undo:"),("剪切","x","cut:"),("复制","c","copy:"),("粘贴","v","paste:"),("全选","a","selectAll:")] {
+            edit.addItem(withTitle:n,action:NSSelectorFromString(s),keyEquivalent:k)
+        }
+        bar.addItem(withTitle:"编辑",action:nil,keyEquivalent:"").submenu=edit
+        NSApp.mainMenu=bar
+        status=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+        let menu=NSMenu()
+        menu.addItem(item("打开零一",#selector(present)))
+        menu.addItem(item("开始说话",#selector(talk)))
+        menu.addItem(item("切换纯动效",#selector(toggleStage)))
+        menu.addItem(item("更换形态",#selector(changeMood)))
+        menu.addItem(item("停止回答",#selector(endStage)))
+        micMenu=item("语音唤醒",#selector(toggleMic))
+        menu.addItem(micMenu)
+        loginMenu=item("登录时打开",#selector(toggleLogin))
+        loginMenu.state=SMAppService.mainApp.status == .enabled ? .on:.off
+        menu.addItem(loginMenu)
+        menu.addItem(.separator())
+        menu.addItem(item("查看本机资料目录",#selector(openRoot)))
+        menu.addItem(withTitle:"退出零一",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        status.menu=menu
+        updateMenu()
+    }
+    @objc func toggleLogin(){
+        do {
+            let app=SMAppService.mainApp
+            if app.status == .enabled { try app.unregister() }
+            else { try app.register() }
+            loginMenu.state=app.status == .enabled ? .on:.off
+            if app.status == .requiresApproval {SMAppService.openSystemSettingsLoginItems()}
+        }catch {present();notice("无法更新登录项，请在系统设置的登录项中添加零一。")}
+    }
+    private func updateMenu(){
+        micMenu.state=wantsVoice ? .on:.off
+        status.button?.title = micState=="on" ? "01 ◦" : "01"
+        status.button?.toolTip = micState=="on" ? "零一 · 本机语音唤醒已开启" : "零一 · 麦克风未开启"
+    }
+    @objc func changeMood(){theme((mood+1)%3)}
+    private func theme(_ value:Int){
+        guard (0...2).contains(value) else {return}
+        prefs.set(value,forKey:"mood")
+        event("theme",["value":value])
+    }
+    @objc func toggleStage(){
+        if pure {endStage();return}
+        manualStage=true
+        immerse(blast:true)
+    }
+    private func immerse(blast:Bool=false){
+        guard !locked else {return}
+        if !pure {
+            wasHidden = !panel.isVisible || panel.isMiniaturized
+            present()
+            pure=true
+            if !panel.styleMask.contains(.fullScreen), let screen=panel.screen {
+                initialRect=panel.frame
+                if NSApp.isActive {NSApp.presentationOptions=[.autoHideDock,.autoHideMenuBar]}
+                for button in [NSWindow.ButtonType.closeButton,.miniaturizeButton,.zoomButton] {
+                    panel.standardWindowButton(button)?.isHidden=true
+                }
+                panel.setFrame(screen.frame,display:true)
+            }
+        }
+        event("stage",["active":true,"blast":blast])
+    }
+    private func restore(){
+        guard pure else {return}
+        pure=false;manualStage=false
+        if let old=initialRect {
+            NSApp.presentationOptions=[]
+            panel.setFrame(old,display:true)
+            for button in [NSWindow.ButtonType.closeButton,.miniaturizeButton,.zoomButton] {
+                panel.standardWindowButton(button)?.isHidden=false
+            }
+        }
+        initialRect=nil
+        event("stage",["active":false])
+    }
+    @objc private func endStage(){
+        restore()
+        stop()
+    }
+    @objc func openRoot() { NSWorkspace.shared.open(root) }
+    @objc func lock(){locked=true;endStage();haltMic("paused")}
+    @objc func unlock(){locked=false;startMic()}
+    @objc func sleepMac(){endStage();haltMic("paused")}
+    @objc func resumeMac(){if !locked {startMic()}}
+    @objc func clear(){endStage();lastMessage="";brain?.send(["cmd":"clear"]);event("clear")}
+    @objc func toggleMic(){
+        if AVCaptureDevice.authorizationStatus(for:.audio) == .denied && micState=="denied" {
+            if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"){NSWorkspace.shared.open(url)}
+            return
+        }
+        if micState=="error" {haltMic("off");startMic();return}
+        prefs.set(!wantsVoice,forKey:"voice")
+        if wantsVoice {startMic()} else {endStage();haltMic("off")}
+        updateMenu()
+    }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if micState=="denied" && AVCaptureDevice.authorizationStatus(for:.audio) == .authorized {startMic()}
+    }
+    private func startMic(){
+        guard wantsVoice else {haltMic("off");return}
+        guard !capturing,earReady,!locked else {return}
+        switch AVCaptureDevice.authorizationStatus(for:.audio){
+        case .authorized:
+            guard let ear else {return}
+            capturing=true
+            micState="starting"
+            ear.send(["mode":"sleep"])
+            microphone.start(ear)
+            snapshot()
+        case .notDetermined:
+            guard micState != "waiting" else {return}
+            micState="waiting";snapshot()
+            AVCaptureDevice.requestAccess(for:.audio){[weak self] _ in
+                Task { @MainActor in self?.startMic() }
+            }
+        default:haltMic("denied")
+        }
+    }
+    private func haltMic(_ state:String){
+        capturing=false
+        microphone.stop()
+        ear?.send(["mode":"sleep"])
+        micState=state
+        snapshot()
+    }
+    private func meter(_ level:Double){
+        guard capturing else {return}
+        if level<0 {restore();haltMic("error");notice("没有收到麦克风输入，检查设备后点麦克风重试。");return}
+        if micState != "on" {micState="on";snapshot()}
+        if panel.occlusionState.contains(.visible) {event("level",["value":level])}
+    }
+    private func snapshot(){
+        updateMenu()
+        let values:[String:Any]=["phase":phase,"mic":micState,"speak":readAloud,"ready":brainReady,"stats":stats,
+                                 "timerEnd":timerEnd.map{$0.timeIntervalSince1970*1000} ?? 0,"error":lastMessage]
+        event("state",values)
+        // Operational diagnostics only. No audio, transcripts, titles or identities.
+        let health:[String:Any]=["mic":micState,"ready":brainReady,"voice":earReady,"model":stats["model"] as? Bool ?? false,
+                                 "items":stats["count"] as? Int ?? 0,"process":ProcessInfo.processInfo.processIdentifier]
+        if let data=try? JSONSerialization.data(withJSONObject:health) {
+            try? data.write(to:root.appendingPathComponent("status.json"),options:.atomic)
+        }
+    }
+    private func event(_ type:String,_ payload:[String:Any]=[:]){
+        guard webReady else {return}
+        var msg=payload
+        msg["type"]=type
+        guard let data=try? JSONSerialization.data(withJSONObject:msg),let json=String(data:data,encoding:.utf8) else {return}
+        web.evaluateJavaScript("window.receive01("+json+")")
+    }
+    private func notice(_ text:String){event("notice",["text":text])}
+    private func problem(_ text:String){lastMessage=text;snapshot();notice(text)}
+    private func setPhase(_ value:String) {
+        phase=value
+        event("phase",["value":value])
+    }
+
+    private func handleEar(_ data:Data) {
+        guard !closing else {return}
+        if data.isEmpty {earReady=false;haltMic("error");problem("语音引擎未运行，请检查语音模型后重新打开零一。");return}
+        guard let e=try? JSONSerialization.jsonObject(with:data) as? [String:Any],let kind=e["type"] as? String else {return}
+        if kind=="ready"{earReady=true;startMic();snapshot();return}
+        guard !locked,capturing else {return}
+        switch kind {
+        case "bands":
+            if phase=="listening"{event("bands",e)}
+        case "clap":
+            if pure {
+                endStage()
+                panel.orderOut(nil)
+            }else{
+                stop()
+                immerse(blast:true)
+                if readAloud {speak("我在。",follow:true)} else {listen()}
+            }
+        case "heard":
+            if !pending && !talking {setPhase("listening")}
+        case "miss":
+            if !pending && !talking {setPhase("idle")}
+        case "sleep":
+            stop()
+            if !manualStage {
+                let hide = pure && wasHidden
+                restore()
+                if hide {panel.orderOut(nil)}
+            }
+        case "wake":
+            if talking && spoken.hasPrefix("零一") {return}
+            if pending {stop()}
+            immerse(blast:!pure)
+            if readAloud {speak("我在。",follow:true)} else {listen()}
+        case "ask":
+            if let text=e["text"] as? String {
+                if talking && spoken.contains(text) {return}
+                if pending {notice("正在处理上一条，请先说“零一”打断。");return}
+                let command=text.trimmingCharacters(in:.punctuationCharacters.union(.whitespaces))
+                if ["停止","停下","退出","收起来","结束对话","关掉","闭嘴","别说了","休息吧"].contains(command){endStage();return}
+                immerse(blast:!pure)
+                if ["切换形态","换一个","换个形态","换个颜色","换个样子","换一个形态","换一种"].contains(command){changeMood();listen();return}
+                if ["光丝","光丝模式","黑色模式","切换黑色"].contains(command){theme(0);listen();return}
+                if ["白描","白描模式","白色模式","切换白色","换成白色"].contains(command){theme(1);listen();return}
+                if ["光环","玻璃环","换成光环","玻璃模式","切换光环"].contains(command){theme(2);listen();return}
+                if ["查看结果","显示结果","显示资料","看结果","看看结果","查看对话"].contains(command){endStage();return}
+                ask(text,voice:true)
+            }
+        default:break
+        }
+    }
+    private func listen(){
+        guard micState=="on",!locked else {setPhase("idle");return}
+        ear?.send(["mode":"active"])
+        setPhase("listening")
+    }
+    @objc func talk(){
+        present()
+        if !wantsVoice || micState=="denied" || micState=="error" {toggleMic();return}
+        guard micState=="on" else {notice("请先允许麦克风访问，或在下方输入文字。");return}
+        stop()
+        immerse(blast:!pure)
+        listen()
+    }
+    private func hush(){
+        speech.cancel()
+        if let s=synth,s.isRunning {s.terminate()}
+        synth=nil
+        spoken=""
+    }
+    @objc func stop(){
+        hush()
+        if pending {turn += 1;brain?.send(["cmd":"cancel"])}
+        pending=false
+        fallback?.cancel()
+        ear?.send(["mode":"sleep"])
+        setPhase("idle")
+        event("stop")
+    }
+
+    private func speak(_ raw:String,follow:Bool){
+        hush()
+        guard !locked else {return}
+        let output=String(raw.prefix(410)).replacingOccurrences(of:"[*#_~>]",with:"",options:.regularExpression)
+        spoken=output
+        ear?.send(["mode":"talking"])
+        setPhase("speaking")
+        speech.play(output) { [weak self] ok in
+            guard let self else {return}
+            if !ok {self.systemSpeech(output,follow:follow);return}
+            self.spoken=""
+            if follow {self.listen()} else {self.setPhase("idle");self.ear?.send(["mode":"sleep"])}
+        }
+    }
+    private func systemSpeech(_ output:String,follow:Bool) {
+        let job=Process(),input=Pipe()
+        job.executableURL=URL(fileURLWithPath:"/usr/bin/say")
+        job.arguments=["-v","Tingting","-r","205","-f","-"]
+        job.standardInput=input
+        job.standardError=FileHandle.nullDevice
+        job.terminationHandler={ [weak self] result in
+            DispatchQueue.main.async {
+                guard let self,self.synth === result else {return}
+                self.synth=nil
+                self.spoken=""
+                if result.terminationStatus != 0 {self.notice("语音输出异常，请检查系统是否已安装中文语音。")}
+                if follow {self.listen()} else {self.setPhase("idle");self.ear?.send(["mode":"sleep"])}
+            }
+        }
+        do {
+            ear?.send(["mode":"talking"])
+            try job.run()
+            synth=job
+            spoken=output
+            setPhase("speaking")
+            try input.fileHandleForWriting.write(contentsOf:Data(output.utf8))
+            try input.fileHandleForWriting.close()
+        }catch {hush();notice("系统朗读不可用。");if follow {listen()} else {setPhase("idle")}}
+    }
+
+    private func ask(_ raw:String,voice:Bool){
+        let q=raw.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !q.isEmpty else {return}
+        guard brainReady else {notice("本机模型还在载入，请稍后再试。");if voice{listen()};return}
+        if pending {return}
+        hush()
+        fromVoice=voice;pending=true
+        ear?.send(["mode":"busy"])
+        setPhase("thinking")
+        event("question",["text":q])
+        turn += 1
+        brain?.send(["cmd":"ask","text":q,"voice":voice,"turn":turn])
+        fallback?.cancel()
+        fallback=Task { [weak self] in
+            try? await Task.sleep(for:.seconds(85))
+            guard !Task.isCancelled,let self,self.pending else {return}
+            self.endStage();self.notice("这次响应超时，可以缩短问题再试。")
+        }
+    }
+    private func countdown(_ seconds:Int){
+        timer?.cancel()
+        timerEnd=seconds>0 ? Date().addingTimeInterval(Double(seconds)):nil
+        snapshot()
+        guard seconds>0 else {return}
+        timer=Task{[weak self] in
+            try? await Task.sleep(for:.seconds(seconds))
+            guard !Task.isCancelled,let self else {return}
+            self.timerEnd=nil;self.snapshot()
+            if !self.locked {
+                self.present()
+                self.notice("计时结束")
+                if self.readAloud && !self.pending && !self.talking {self.speak("时间到了。",follow:false)}
+                else {NSSound.beep()}
+            }
+        }
+    }
+    private func handleBrain(_ data:Data){
+        guard !closing else {return}
+        if data.isEmpty {brainReady=false;stop();problem("对话服务未启动，请检查运行环境并重启零一。");return}
+        guard let e=try? JSONSerialization.jsonObject(with:data) as? [String:Any],let kind=e["type"] as? String else {return}
+        if let id=e["turn"] as? Int, id != turn {return}
+        switch kind {
+        case "ready":brainReady=true;snapshot()
+        case "stats":stats=e;snapshot()
+        case "modelError":problem("本机对话模型未载入，仍可执行本地指令。")
+        case "answer","failure":
+            guard pending else {if kind=="failure"{notice("操作没有完成，请检查本机资料设置。")};return}
+            pending=false
+            fallback?.cancel()
+            event("answer",e)
+            if let seconds=e["timer"] as? Int {countdown(seconds)}
+            if fromVoice && readAloud && e["quiet"] as? Bool != true {speak(e["text"] as? String ?? "完成了。",follow:true)}
+            else if fromVoice && e["quiet"] as? Bool != true {listen()}
+            else {setPhase("idle");ear?.send(["mode":"sleep"]);if !manualStage {restore()}}
+        case "search":if pending {event(kind,e)}
+        case "stream":if pending {event(kind,e)}
+        case "browse","refreshed","file":event(kind,e)
+        default:break
+        }
+    }
+
+    func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,
+                 decisionHandler:@escaping @MainActor (WKNavigationActionPolicy)->Void) {
+        guard let url=action.request.url else {decisionHandler(.cancel);return}
+        if url.isFileURL,let dir=Bundle.main.resourceURL?.appendingPathComponent("Web") {
+            decisionHandler(url.deletingLastPathComponent().standardizedFileURL.path == dir.standardizedFileURL.path ? .allow:.cancel)
+        }else{decisionHandler(.cancel)}
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webReady=false
+        webView.reload()
+    }
+    func userContentController(_ userContentController:WKUserContentController,didReceive message:WKScriptMessage){
+        guard message.frameInfo.isMainFrame,message.frameInfo.request.url?.isFileURL==true,
+              let msg=message.body as? [String:Any],let cmd=msg["cmd"] as? String else {return}
+        switch cmd {
+        case "ready":webReady=true;snapshot();event("theme",["value":mood]);event("stage",["active":pure])
+        case "stage":toggleStage()
+        case "exit":endStage()
+        case "theme":if let value=msg["value"] as? Int {theme(value)}
+        case "ask":if let q=msg["text"] as? String {ask(String(q.prefix(1800)),voice:false)}
+        case "talk":talk()
+        case "mic":toggleMic()
+        case "speak":
+            prefs.set(!readAloud,forKey:"speak")
+            if !readAloud && talking {endStage()}
+            snapshot()
+        case "read":if !pending,let text=msg["text"] as? String {speak(text,follow:false)}
+        case "clear":clear()
+        case "stop":stop()
+        case "drag":if let event=NSApp.currentEvent,event.type == .leftMouseDown {panel.performDrag(with:event)}
+        case "root":openRoot()
+        case "refresh","browse","forget","file":brain?.send(msg)
+        default:break
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        closing=true
+        restore()
+        hush()
+        timer?.cancel()
+        fallback?.cancel()
+        microphone.stop()
+        speech.disconnect()
+        brain?.stop()
+        ear?.stop()
+        try? FileManager.default.removeItem(at:root.appendingPathComponent("status.json"))
+    }
+}

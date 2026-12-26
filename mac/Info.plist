@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>零一</string>
+<key>CFBundleDisplayName</key><string>零一</string>
+<key>CFBundleExecutable</key><string>LingYi</string>
+<key>CFBundleIdentifier</key><string>cn.xiaosike.lingyi</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundleShortVersionString</key><string>0.2.0</string>
+<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>听到“零一”后进行本机语音对话。音频仅在内存处理，不保存录音。可在菜单栏暂停。</string>
+<key>NSDocumentsFolderUsageDescription</key><string>读取你指定的个人文档和成片目录，更新本机索引并打开你选中的文件。</string>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+</dict></plist>

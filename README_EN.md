@@ -9,7 +9,7 @@
 [![Hermes Desktop](https://img.shields.io/badge/Hermes%20Desktop-1.0.2%20Portal%20%26%20Classic-141619.svg)](https://github.com/NousResearch/hermes-agent)
 [![WebGL2](https://img.shields.io/badge/Core-WebGL2%203D%20Glass-8e0a18.svg)](#highlights)
 
-[简体中文](./README.md) · **English** · [Voice Architecture](./docs/VOICE_ARCHITECTURE.md) · [Changelog](./CHANGELOG.md)
+[简体中文](./HERMES.md) · **English** · [Voice Architecture](./docs/VOICE_ARCHITECTURE.md) · [Changelog](./CHANGELOG.md)
 
 </div>
 

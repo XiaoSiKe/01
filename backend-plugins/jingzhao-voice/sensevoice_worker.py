@@ -15,13 +15,12 @@ import sys
 import traceback
 from pathlib import Path
 
-import av
 import numpy as np
 import sherpa_onnx
 
 SAMPLE_RATE = 16000
 WORKER_DIR = Path(__file__).resolve().parent
-HOTWORDS_FILE = WORKER_DIR / "hotwords.json"
+HOTWORDS_FILE = Path(os.environ.get("VIZOR_HOTWORDS_FILE") or WORKER_DIR / "hotwords.json")
 VOICE_ROOT = Path(os.environ.get("VIZOR_VOICE_ROOT") or (Path.home() / ".vizor-voice"))
 SV_DIR = Path(
     os.environ.get("SENSEVOICE_MODEL_DIR")
@@ -128,6 +127,7 @@ def _emit(obj: dict) -> None:
 
 def _decode_file_16k(path: str) -> np.ndarray:
     """Decode any audio container (webm/opus/ogg/wav/m4a/mp3/flac) to 16 kHz mono float32."""
+    import av  # Optional. Live PCM capture on macOS needs no file decoder.
     chunks: list[np.ndarray] = []
     resampler = av.AudioResampler(format="flt", layout="mono", rate=SAMPLE_RATE)
     with av.open(path) as container:

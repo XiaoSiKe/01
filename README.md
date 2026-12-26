@@ -1,150 +1,93 @@
-<div align="center">
+<h1 align="center"><img src="./mac/Web/mark.svg" width="48" alt="01"> 零一</h1>
 
-# VIZOR Hermes Suite
+<p align="center">一声「零一」，或轻快地拍两下手。和 Mac 说话时，屏幕只留下声音的形状。</p>
 
-**Leica 精密光学美学 × 3D 莫比乌斯玻璃核心 × 开机简报动画 × 全双工本地/流式语音架构**
+<p align="center"><a href="#安装">安装</a>　·　<a href="#上手">上手</a>　·　<a href="#本机资料库">本机资料库</a>　·　<a href="#开发">开发</a>　·　<a href="#来源与许可">来源与许可</a></p>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-8e0a18.svg)](./LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-22262e.svg)](#快速安装)
-[![Hermes Desktop](https://img.shields.io/badge/Hermes%20Desktop-1.0.2%20Portal%20%26%20Classic-141619.svg)](https://github.com/NousResearch/hermes-agent)
-[![WebGL2](https://img.shields.io/badge/Core-WebGL2%203D%20Glass-8e0a18.svg)](#核心特性)
+<p align="center"><img src="./assets/01/stage.jpg" width="860" alt="零一聆听时，银白与蓝紫的细线在黑底上沿涡旋舒展"></p>
 
-**简体中文** · [English](./README_EN.md) · [语音架构文档](./docs/VOICE_ARCHITECTURE.md) · [更新日志](./CHANGELOG.md)
+> [!IMPORTANT]
+> 零一 0.2 是 Apple Silicon Mac 上的本地语音助手。开启唤醒后，应用运行期间会使用麦克风，关闭窗口仍可通过菜单栏使用。唤醒词和拍手无法验证身份，旁人或扬声器也可能触发。公共场合请暂停唤醒。
+>
+> 第一次安装会下载模型。日常对话、识别、检索与语音合成都在本机完成。无需配置云端 API。应用采用本机签名，未做 Apple 公证。
 
-</div>
+## 上手
 
-![VIZOR Obsidian Darkroom Preview](./assets/preview-obsidian.jpg)
+| 想做的事 | 操作 |
+| --- | --- |
+| 开始交谈 | 说「零一」，听到「我在」后提问，也可连说「零一，现在几点了」 |
+| 用拍手开场 | 连拍两下，间隔约 0.2 至 0.6 秒，唤起纯动效。对话时再双拍可收起窗口 |
+| 继续说 | 回答后可直接追问，约 14 秒没有讲话会回到待机。说「结束对话」可提前结束 |
+| 看文字与来源 | 纯动效时按空格或 Esc，返回窗口查看本轮内容。输入文字时默认不朗读 |
+| 换一种视觉 | 说「换个形态」，或焦点离开输入框后按 1、2、3，分别对应光丝、白描、玻璃环 |
+| 暂停与退出 | 左下角或菜单栏可暂停唤醒。⌘J 开始说话，⌘K 切换纯动效，⌘. 停止，⌘N 新建对话，⌘Q 完全退出 |
 
-> 一套面向 [Hermes Desktop](https://github.com/NousResearch/hermes-agent) 的高定桌面主题、开机启动动画与低延迟中文全双工语音插件套件。
+<p align="center"><img src="./assets/01/flow.jpg" width="48%" alt="白描模式检索时，细线和节点向内聚拢"> <img src="./assets/01/voice.jpg" width="48%" alt="光丝模式回答时，轨迹随语音能量展开"></p>
 
----
+### 可以直接试的指令
 
-## 核心特性
+- 「打开计算器」「打开日历」「电脑状态」「三分钟倒计时」。
+- 「记住我偏好简短中文」「你记住了什么」。可在资料库的「记忆」中移除。
+- 添加本机来源后可以说「找最近三条视频」「打开第二个」「我最近几篇文章在反复讲什么」。
 
-### 1. `vizor-neural` · VIZOR 交互式神经核心主主题
-- **3D 实时 WebGL2 莫比乌斯玻璃核心**
-  - 支持鼠标拖拽旋转、点击拓扑变形（Möbius / Halo / Crown 等形态）、长按充能、悬停空间 HUD 标注。
-  - **三档光学色阶一键切换**（`Ctrl+Alt+G`）：
-    - **PAPER（亮色瓷白）**：冷白纸基 `#f1f4f7` + 徕卡深绯红 `#8e0a18` + 烟熏红晶莫比乌斯核心（沿倒角流转的 720° 柔光带）。
-    - **DIM（柔雾灰）**：低眩光暗室灰阶。
-    - **OBSIDIAN（暗室阳极黑）**：深度适配 `html.dark` 与 `color-scheme: dark`，代码块、Diff 面板、侧边栏代码预览/编辑器、闪光状态字与全部浮窗均具备高对比度暗色渲染。
-- **双侧边栏实时仪表台（仅在首页展示，保持聊天面板干净零遮挡）**
-  - `01 CORE MATRIX` 突触矩阵 + 实时 `TOK/S` / `TTFT` / 输出统计
-  - `02 NEURAL WAVEFORM` 实时谐波示波器
-  - `03 QUANTUM HELIX` 3D 双螺旋量子相位格阵 + 实时任务管线条
-  - `04 SUBSYSTEM` 模型 / 推理强度 / 网关状态 / 堆内存
-  - `05 ATTITUDE` 3D 姿态陀螺仪
-  - `06 ALLOCATION` 上下文占用 / 增益 / 工具统计 / 链路健康度
-  - `07 UPLINK NODE` 静态链路铭牌卡 + 实时网关延迟/语音/色阶状态徽章
-  - `08 KERNEL LOG` 实时系统事件滚动日志
-  - 左上角极简静态身份铭牌 + 右上角瑞士建筑数字时钟
-- **任务执行实时交互体验**
-  - **顶部灵动岛（Dynamic Mission Island）**：任务运行时自动弹出哑光阳极黑曜石胶囊 + 双环轨道扫描动画；支持展示工具语义图标与参数摘要、10 秒长耗时琥珀预警、一键准星定位（优先定位报错/运行中工具）、展开查看耗时/速率/步骤时间轴，以及后台会话完成回执与快捷切回。
-  - **工具调用语义感知 + 竖向神经执行链**：按工具类别自动区分终端（`⌘`）、文件（`≡`）、联网（`◎`）、代码（`⟨⟩`）、节点（`◈`）的配色与扫描节奏；同一轮多工具调用自动以极细竖向导轨串联。
-  - **划词探针（Selection Probe）**：选中任意回复文本弹出快速「复制 / 引用 / 追问 / 解释」卡片。
-  - **命令面板（`Ctrl+Shift+K`） & 径向轮盘（`Alt+Q`） & 休眠建筑时钟屏保（Dormant）**。
-  - **语音对话自动朗读桥接**：平时文字聊天可关闭「朗读回复」，点击「开始语音对话」时自动启用语音播报，挂断后自动还原静音。
+直接指令经过明确的动作匹配，只能启动支持的应用、查状态、计时、查询或打开已授权资料等。没有任意命令执行、代发消息、代付、删除原文件等能力。模型不能直接运行工具，检索资料也不会被当成操作指令。模型偶尔会答错，请对照原文。
 
-### 2. `vizor-boot-screen` · 开机简报启动动画
-- 复刻精密工业战术简报风格，内置 3D WebGL 核心展示、逐词点亮字幕、可配置中文旁白录音与独立设置页（可在 Hermes 设置 → `VIZOR 启动动画` 中调整播放时机、速度、称呼与音效）。
+## 安装
 
-### 3. `jingzhao-voice` · 全双工低延迟语音架构（后端插件）
-- **本地 SenseVoice int8 常驻 CPU STT**（`~80ms` 延迟，独立隔离 Python venv，支持实时流式增量字幕 + 热更新中文/拼音纠错词表 `hotwords.json`）。
-- **MiniMax Speech 2.8 Turbo 32kHz 流式 PCM TTS**（HTTPS 直连连接池 + TLS 预热 + 中文标点 `。！？；` 实时切句 + Markdown/路径口语化清洗）。
-- 完整架构与调优细节见 [docs/VOICE_ARCHITECTURE.md](docs/VOICE_ARCHITECTURE.md)。
+需要 Apple Silicon、macOS 14 或更新版本、可编译 Swift 6 的命令行工具、Git 和 [uv](https://docs.astral.sh/uv/)。请预留约 6 GB 可用空间用于模型、运行环境及安装时的临时文件。已在 Apple Silicon 的 macOS 26 环境完成构建验证。
 
-### 4. `vizor-feed` · 弹出式全息信息屏 & 视频后期工具套件
-- 面向实拍视频后期叠层打造的 VIZOR 全息组件套装：包含左侧 **`VIZOR FEED`**（`vizor-feed.html`）、右侧 **`VIZOR SCAN`**（`vizor-scan.html`）、桌面悬浮核心捕获工具（`tools/core-strip/`）、完整源码、`一键导出透明MOV.bat` 与 `拍摄与剪辑指南.md`（为保持仓库轻量，未打包体积较大的成品视频，可随时在本地通过 `一键导出透明MOV.bat` 或 `tools/render.py` 导出；详见 [vizor-feed/README.md](vizor-feed/README.md)）。
-
----
-
-## 目录结构
-
-```text
-vizor-hermes-suite/
-├── skins/
-│   └── vizor-neural.yaml       # ★ VIZOR 核心皮肤定义（必须安装，注入 --vizor-skin: 1 与底层样式）
-├── desktop-plugins/
-│   ├── vizor-neural/           # VIZOR 主主题伴生插件（3D 核心 / 侧边栏 / 灵动岛 / 暗室对比度）
-│   └── vizor-boot-screen/      # VIZOR 开机简报动画插件
-├── backend-plugins/
-│   └── jingzhao-voice/         # 全双工语音后端插件 (SenseVoice STT + MiniMax TTS)
-├── vizor-feed/                 # 弹出式全息信息屏套件（HTML 实时预览 + 源码 + 渲染导出工具）
-├── fonts/
-│   ├── Bourgeois/              # Bourgeois 完整字族（.ttf / .woff2 / .woff / .eot）
-│   ├── HarmonyOS-Sans-SC/      # 鸿蒙黑体 Regular / Medium / Bold
-│   └── JetBrains-Mono/         # JetBrains Mono WOFF2
-├── config/
-│   ├── hermes-voice.example.yaml   # Hermes config.yaml 语音配置模板
-│   └── .env.example                # 环境变量模板（MiniMax Key 等）
-├── scripts/
-│   └── setup-sensevoice.ps1    # Windows 一键搭建 SenseVoice 独立环境与模型下载
-├── docs/
-│   └── VOICE_ARCHITECTURE.md   # 全双工语音架构设计说明
-├── install.ps1                 # Windows 一键安装脚本（皮肤 + 插件 + 字体 + 自动激活）
-├── 一键安装.bat                 # Windows 双击安装入口
-├── install.sh                  # macOS / Linux 一键安装脚本（皮肤 + 插件 + 字体 + 自动激活）
-└── LICENSE                     # MIT
+```bash
+git clone https://github.com/XiaoSiKe/01.git
+cd 01
+bash mac/install.sh
+open "$HOME/Applications/零一.app"
 ```
 
----
+首次启动时在系统弹窗中允许麦克风。拒绝后仍可打字，可从「系统设置 → 隐私与安全性 → 麦克风」重新授权。使用个人文档时，macOS 可能另行询问文件夹访问权限。登录时打开可以在菜单栏自行开启。
 
-## 快速安装
+升级前退出零一、将旧的应用包移到废纸篓，更新代码后再次执行安装。请保留用户资料目录。若旧版授权失效，请在系统设置里检查麦克风权限。根目录的安装脚本和 [原版说明](./HERMES.md) 供 Hermes 插件使用，Mac 独立应用的入口是 `mac/install.sh`。
 
-### 第一步：安装并激活主题与插件
+## 本机资料库
 
-- **Windows**：双击 `一键安装.bat`，或在 PowerShell 中运行：
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\install.ps1
-  ```
-- **macOS / Linux**：
-  ```bash
-  chmod +x ./install.sh && ./install.sh
-  ```
+安装后的新资料库默认为空。点「资料库 → 本机目录」，编辑 `sources.json`，保存后点「刷新」。以下路径仅为示例，需要替换成实际存在的文件。
 
-安装脚本会自动完成：
-1. 安装核心皮肤 `skins/vizor-neural.yaml` 并写入 `config.yaml`（`display.skin: vizor-neural`）与 `ui-preferences.json`；
-2. 安装桌面插件 `vizor-neural` 与 `vizor-boot-screen`；
-3. 安装后端语音插件 `jingzhao-voice` 与配套字体（`Bourgeois` + `HarmonyOS Sans SC`）。
+```json
+{
+  "nickname": "小白",
+  "documents": [
+    {"title":"我是谁","group":"个人","path":"~/Documents/自我介绍.md"},
+    {"title":"创作笔记","group":"文章","path":"~/Documents/创作笔记.txt"}
+  ],
+  "links": [{"title":"作品集","path":"~/Documents/作品集.pdf"}],
+  "videoRoots": ["~/Movies/成片"],
+  "folders": {},
+  "aliases": [],
+  "groups": {}
+}
+```
 
-> **重要**：安装完成后请**完全退出并重新打开 Hermes Desktop**（Windows 需在右下角系统托盘右键彻底退出后重开），确保皮肤与桌面插件同时生效。
->
-> - **开箱即与主预览图 100% 一致**：`v1.1.1+` 安装脚本会自动安装并激活 `skins/vizor-neural.yaml`，并在 Hermes `1.0.2+` 下自动锁定全屏驾驶舱布局与 **Obsidian 暗室黑红**默认色阶（点击顶栏圆圈图标或按 `Ctrl+Alt+G` 可随时在 `Obsidian / Paper / Dim` 三档间切换；同时也完整适配了 `1.0.2` Portal 新壳）。
-> - 如果此前装过旧版导致主题未生效，重新下载 **`v1.1.1+`** 运行 `一键安装.bat` 后彻底退出重启即可。
+- 只给出愿意交给本机助手的来源。UTF-8 Markdown、TXT 支持全文与语义检索，PDF 等附件和视频仅用路径与名称，不转录视频。成片按文件修改时间排序。标题和部分匹配段落可进入本机模型上下文。
+- `~/Library/Application Support/零一/` 保存环境、模型、配置和 SQLite 库。索引含所选文件的正文摘录及向量，未另行加密。请勿上传该目录。移除配置条目并刷新可从当前索引中移除相应资料。
+- 对话保留在当前进程里。只有明确要求记住的信息才写入额外的记忆表。应用不保存麦克风录音。锁屏时暂停收音。
 
-### 第二步：启用全双工语音（可选）
+## 开发
 
-1. **配置本地 SenseVoice int8 识别模型**：
-   - Windows 可直接运行：
-     ```powershell
-     powershell -ExecutionPolicy Bypass -File .\scripts\setup-sensevoice.ps1
-     ```
-   - macOS / Linux 可在 `~/.vizor-voice/venv` 创建虚拟环境，安装 `backend-plugins/jingzhao-voice/requirements.txt`，并将 `sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17` 中的 `model.int8.onnx` 与 `tokens.txt` 放到 `~/.vizor-voice/models/sensevoice/sensevoice-onnx/`。
-2. **填入 MiniMax API Key**：
-   - 参考 `config/.env.example`，在 Hermes 的 `.env` 或系统环境变量中配置 `MINIMAX_CN_API_KEY`。
-3. **合并语音配置**：
-   - 参考 `config/hermes-voice.example.yaml`，将 `plugins.enabled`、`tts`、`stt`、`voice` 片段合并到你的 Hermes `config.yaml`，重启 Hermes 网关后即可点击输入框「语音对话」直接体验全双工语音。
+Swift 处理窗口、麦克风、菜单栏和音频播放。三个本地工作进程分别处理唤醒识别、资料检索与推理、语音合成，使用进程内管道通信。WebGL 画面显示真实的聆听、检索和语音播放状态。页面需要由原生应用承载。
 
----
+```bash
+PY="$HOME/Library/Application Support/零一/runtime/bin/python"
+"$PY" -I -B mac/models.py --verify
+"$PY" -B mac/Tests/engine.py
+"$PY" -B mac/Tests/clap.py
+"$PY" -B mac/Tests/voice.py
+"$PY" -B mac/Tests/smoke.py
+bash mac/build.sh "$TMPDIR/零一测试.app"
+```
 
-## 常用快捷键
+测试使用临时数据、合成语音与模拟拍手信号，不替代真实房间的麦克风验收。若双拍不灵敏，请靠近默认麦克风，避开音乐、键盘声和过长的回声。全部 28 个模型文件的校验值见 [模型清单](./mac/models.lock.json)。
 
-| 快捷键 | 功能 |
-| :--- | :--- |
-| `Ctrl + Shift + K` | 打开 VIZOR 命令面板 |
-| `Alt + Q` | 呼出径向控制轮盘 |
-| `Ctrl + Alt + G` | 循环切换光学色阶（Paper / Dim / Obsidian） |
-| `Ctrl + Alt + H` | 切换核心背景显示（Core / Off） |
-| `Ctrl + Alt + V` | 打开 / 关闭语音驾驶舱视图 |
-| `Ctrl + K` → `Reload desktop plugins` | 热重载桌面插件 |
+## 来源与许可
 
----
+本项目 Fork 自 [VIZOR Hermes Suite](https://github.com/sjq148632-ai/vizor-hermes-suite)，保留 [MIT 许可与署名](./LICENSE)。[玻璃环编译脚本](./mac/render_core.py) 从上游主题插件提取渲染器并调整材质与运动，语音识别复用 [SenseVoice 工作进程](./backend-plugins/jingzhao-voice/sensevoice_worker.py)。独立 Mac 应用、[光丝与白描](./mac/Web/field.js)、双拍控制和本机资料检索在此分支实现。上方图片截自本项目的渲染器。
 
-## 安全与隐私说明
-
-- 本仓库**不包含**任何 API Key、私有代理服务或个人聊天记录。
-- `hotwords.json` 可按需增删自定义词汇，保存即热更新。
-
-## License
-
-[MIT](./LICENSE)
+模型按各自来源提供，仓库不打包权重。对话用 [Qwen3 4B Instruct 2507 · MLX](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit)，向量检索用 [BGE Small 中文](https://huggingface.co/Xenova/bge-small-zh-v1.5)，语音用 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)、[SenseVoice](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17) 与 [MeloTTS](https://github.com/myshell-ai/MeloTTS)。工具与模型遵循各自许可。

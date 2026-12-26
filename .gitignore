@@ -28,3 +28,17 @@ vizor-feed/videos/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# 01 Mac — local settings, media and derived artefacts
+*.app/
+*.icns
+*.dmg
+*.safetensors
+*.sqlite*
+sources.json
+status.json
+mac/Engine/hotwords.json
+mac/Web/core.html
+*.pcm
+*.aiff
+*.wav
