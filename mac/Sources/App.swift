@@ -26,6 +26,10 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
     private var ear: Worker?
     private var synth: Process?
     private let speech = VoiceOutput()
+    private let outing = Outing()
+    private let soundscape = SceneAudio()
+    private var outingSerial = 0
+    private var sfxMenu = NSMenuItem()
     private var talking: Bool {phase=="speaking"}
     private var timer: Task<Void,Never>?
     private var fallback: Task<Void,Never>?
@@ -123,13 +127,16 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         if panel.isMiniaturized {panel.deminiaturize(nil)}
         NSApp.activate(ignoringOtherApps:true)
         panel.makeKeyAndOrderFront(nil)
+        soundscape.visible(true)
         event("visibility",["visible":true])
     }
     func applicationShouldHandleReopen(_ sender: NSApplication,hasVisibleWindows flag: Bool)->Bool { present();return true }
     func windowDidChangeOcclusionState(_ notification: Notification) {
-        event("visibility",["visible":panel.occlusionState.contains(.visible)])
+        let visible=panel.occlusionState.contains(.visible)
+        soundscape.visible(visible)
+        event("visibility",["visible":visible])
     }
-    func windowWillClose(_ notification: Notification) {restore();event("visibility",["visible":false])}
+    func windowWillClose(_ notification: Notification) {endStage();soundscape.visible(false);event("visibility",["visible":false])}
 
     private func item(_ name:String,_ action:Selector,_ key:String="")->NSMenuItem {
         let i=NSMenuItem(title:name,action:action,keyEquivalent:key)
@@ -144,6 +151,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         main.addItem(item("停止回答",#selector(endStage),"." ))
         main.addItem(item("切换纯动效",#selector(toggleStage),"k"))
         main.addItem(item("更换形态",#selector(changeMood),"l"))
+        main.addItem(item("带我出去走走",#selector(quickTravel),"g"))
         main.addItem(item("新对话",#selector(clear),"n"))
         main.addItem(.separator())
         main.addItem(withTitle:"隐藏零一",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
@@ -163,6 +171,10 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         menu.addItem(item("切换纯动效",#selector(toggleStage)))
         menu.addItem(item("更换形态",#selector(changeMood)))
         menu.addItem(item("停止回答",#selector(endStage)))
+        menu.addItem(item("带我出去走走",#selector(quickTravel)))
+        sfxMenu=item("交互音效与环境声",#selector(toggleSounds))
+        sfxMenu.state=soundscape.enabled ? .on:.off
+        menu.addItem(sfxMenu)
         micMenu=item("语音唤醒",#selector(toggleMic))
         menu.addItem(micMenu)
         loginMenu=item("登录时打开",#selector(toggleLogin))
@@ -170,6 +182,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         menu.addItem(loginMenu)
         menu.addItem(.separator())
         menu.addItem(item("查看本机资料目录",#selector(openRoot)))
+        menu.addItem(item("打开悬屏合成台",#selector(openStudio)))
         menu.addItem(withTitle:"退出零一",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         status.menu=menu
         updateMenu()
@@ -214,9 +227,11 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
                 panel.setFrame(screen.frame,display:true)
             }
         }
+        if blast {soundscape.cue(.wake)}
         event("stage",["active":true,"blast":blast])
     }
     private func restore(){
+        cancelTrip()
         guard pure else {return}
         pure=false;manualStage=false
         if let old=initialRect {
@@ -232,6 +247,11 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
     @objc private func endStage(){
         restore()
         stop()
+    }
+    @objc private func openStudio(){
+        if let path=Bundle.main.url(forResource:"index",withExtension:"html",subdirectory:"Studio"){
+            NSWorkspace.shared.open(path)
+        }
     }
     @objc func openRoot() { NSWorkspace.shared.open(root) }
     @objc func lock(){locked=true;endStage();haltMic("paused")}
@@ -308,6 +328,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
     private func problem(_ text:String){lastMessage=text;snapshot();notice(text)}
     private func setPhase(_ value:String) {
         phase=value
+        soundscape.talking(value=="speaking")
         event("phase",["value":value])
     }
 
@@ -335,7 +356,12 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
             if !pending && !talking {setPhase("idle")}
         case "sleep":
             stop()
-            if !manualStage {
+            if outing.offering {
+                endStage()
+                return
+            }
+            if outing.world != nil && e["explicit"] as? Bool == true {endStage();return}
+            if !manualStage && outing.world==nil {
                 let hide = pure && wasHidden
                 restore()
                 if hide {panel.orderOut(nil)}
@@ -350,7 +376,13 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
                 if talking && spoken.contains(text) {return}
                 if pending {notice("正在处理上一条，请先说“零一”打断。");return}
                 let command=text.trimmingCharacters(in:.punctuationCharacters.union(.whitespaces))
+                if outing.world != nil && ["停下","停在这","等一下"].contains(command) {
+                    showTrip(.control("manual"),voice:true)
+                    return
+                }
                 if ["停止","停下","退出","收起来","结束对话","关掉","闭嘴","别说了","休息吧"].contains(command){endStage();return}
+                if handleOuting(text,voice:true) {return}
+                if outing.active {cancelTrip()}
                 immerse(blast:!pure)
                 if ["切换形态","换一个","换个形态","换个颜色","换个样子","换一个形态","换一种"].contains(command){changeMood();listen();return}
                 if ["光丝","光丝模式","黑色模式","切换黑色"].contains(command){theme(0);listen();return}
@@ -434,6 +466,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
     private func ask(_ raw:String,voice:Bool){
         let q=raw.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !q.isEmpty else {return}
+        if !voice && !pending && handleOuting(q,voice:false) {return}
         guard brainReady else {notice("本机模型还在载入，请稍后再试。");if voice{listen()};return}
         if pending {return}
         hush()
@@ -448,6 +481,82 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
             try? await Task.sleep(for:.seconds(85))
             guard !Task.isCancelled,let self,self.pending else {return}
             self.endStage();self.notice("这次响应超时，可以缩短问题再试。")
+        }
+    }
+    // Scenes can be requested by speech, typing or a menu item, never by a model reply.
+    @objc private func quickTravel(){
+        guard !locked,webReady else {return}
+        if pending {stop()}
+        showTrip(.enter(.harbor),voice:false)
+    }
+    @objc private func toggleSounds(){
+        soundscape.enabled.toggle()
+        sfxMenu.state=soundscape.enabled ? .on:.off
+        journeySettings()
+    }
+    private func journeySettings(_ info:String="") {
+        event("tripPrefs",["date":outing.date,"today":outing.today,"sound":soundscape.enabled,"info":info])
+    }
+    private func cancelTrip(){
+        guard outing.active else {return}
+        outingSerial += 1
+        outing.clear()
+        soundscape.end()
+        event("tripEnd")
+    }
+    private func handleOuting(_ raw:String,voice:Bool)->Bool {
+        guard let request=outing.parse(raw) else {return false}
+        showTrip(request,voice:voice)
+        return true
+    }
+    private func showTrip(_ request:Outing.Intent,voice:Bool) {
+        guard !locked else {return}
+        switch request {
+        case .leave,.decline:
+            endStage()
+            soundscape.cue(.ritualReturn)
+            if case .decline = request, voice && readAloud {
+                speak("好。我在这儿。",follow:false)
+            }
+        case .control(let action):
+            if action=="quiet" || action=="sound" {
+                if soundscape.enabled != (action=="sound") {toggleSounds()}
+            } else {event("tripMove",["action":action])}
+            hush()
+            listen()
+        case .invite,.enter:
+            let hadTrip=outing.active
+            let hadWorld=outing.world != nil
+            stop()
+            soundscape.end()
+            if pure {present()}
+            immerse()
+            outingSerial += 1
+            var payload=outing.timeline()
+            payload["serial"]=outingSerial
+            let line:String
+            if case .enter(let world)=request {
+                outing.offering=false
+                outing.world=world
+                payload["world"]=world.rawValue
+                payload["seed"]=Int.random(in:1...2147483600)
+                payload["transition"]=hadWorld ? "jump" : hadTrip ? "depart" : "full"
+                line=world.invitation
+            } else {
+                outing.offering=true
+                outing.world=nil
+                payload["transition"]="offer"
+                if let days=payload["days"] as? Int,days>0 {
+                    let reply=outing.spokenDays != nil ? "你说，已经有\(days)天没出城了。" : "离上次记下的出城，已经有\(days)天了。"
+                    line="我在。"+reply+"想去海边吹吹风，还是去看看雪山？"
+                } else {
+                    line="我在。先歇一会儿吧。要不要去海边吹吹风，或者去看看雪山？"
+                }
+            }
+            if !hadTrip {soundscape.cue(.sense)}
+            event("tripStart",payload)
+            if voice && readAloud {speak(line,follow:true)}
+            else if voice {listen()}
         }
     }
     private func countdown(_ seconds:Int){
@@ -501,13 +610,39 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         webReady=false
+        endStage()
         webView.reload()
     }
     func userContentController(_ userContentController:WKUserContentController,didReceive message:WKScriptMessage){
         guard message.frameInfo.isMainFrame,message.frameInfo.request.url?.isFileURL==true,
               let msg=message.body as? [String:Any],let cmd=msg["cmd"] as? String else {return}
         switch cmd {
-        case "ready":webReady=true;snapshot();event("theme",["value":mood]);event("stage",["active":pure])
+        case "ready":webReady=true;snapshot();event("theme",["value":mood]);event("stage",["active":pure]);journeySettings()
+        case "trip":
+            guard !locked, !pending,let world=msg["world"] as? String else {return}
+            if world=="offer" {showTrip(.invite,voice:false)}
+            else if let selected=Outing.World(rawValue:world) {showTrip(.enter(selected),voice:false)}
+        case "tripDate":
+            if let date=msg["date"] as? String {
+                let ok=outing.saveDate(date)
+                journeySettings(ok ? "已更新" : "请选择今天或更早的日期")
+            }
+        case "tripControl":
+            guard outing.active,let key=msg["action"] as? String else {return}
+            if key=="back" {showTrip(.leave,voice:false)}
+            else if key=="cancel" {showTrip(.decline,voice:false)}
+            else if key=="repeat",let world=outing.world {showTrip(.enter(world),voice:false)}
+            else if key=="audio" {toggleSounds()}
+            else if key=="failed" {endStage();notice("城市画面没有载入。请检查图形加速。")}
+        case "tripCue":
+            guard outing.active,(msg["serial"] as? Int)==outingSerial,!locked else {return}
+            switch msg["cue"] as? String {
+            case "scan": soundscape.cue(.scan)
+            case "portal": soundscape.cue(.portal)
+            case "arrive": soundscape.arrived()
+            default: break
+            }
+        case "soundToggle":toggleSounds()
         case "stage":toggleStage()
         case "exit":endStage()
         case "theme":if let value=msg["value"] as? Int {theme(value)}

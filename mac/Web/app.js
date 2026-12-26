@@ -17,6 +17,7 @@ let theme=0,pure=false,autoHide=false,blastTimer;
 let field;
 try{field=makeField($('#ink'))}catch(e){console.warn(e.message)}
 if(!field)theme=2;
+const journey=window.create01Journey($('#journey'),post);
 const core=data=>{if(live)glass.contentWindow.postMessage({type:'vizor-silk',...data},'*')};
 function toast(text){
  clearTimeout(toastTimeout);$('#toast').textContent=text;$('#toast').hidden=false;
@@ -76,7 +77,7 @@ function sync(){
  $('#send').disabled=!ready;
  if(!on)gain(0);
  field?.phase(phase);
- core({state:phase,alive:phase!=='idle',hud:false,paused:!visible||theme!==2})
+ core({state:phase,alive:phase!=='idle',hud:false,paused:!visible||theme!==2||journey.active})
 }
 function fit(){
  const w=glass.clientWidth,h=glass.clientHeight;
@@ -94,7 +95,7 @@ function setTheme(t){
  document.body.classList.toggle('paper',theme===1);
  field?.theme(theme);
  if(theme===2&&!glass.hasAttribute('src'))glass.src='core.html';
- core({paused:!visible||theme!==2});
+ core({paused:!visible||theme!==2||journey.active});
  fit()
 }
 function pureMode(value,blast=false){
@@ -110,6 +111,21 @@ function pureMode(value,blast=false){
  }
  sync()
 }
+$('#travelBtn').onclick=()=>{
+ if(!host){location.href='travel.html';return}
+ $('#departure').showModal()
+};
+for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>{
+ if(phase==='thinking'){toast('请先停止当前回答');$('#departure').close();return}
+ $('#departure').close();
+ post('trip',{world:b.dataset.go})
+};
+$('#setTrip').onclick=()=>{
+ const d=$('#lastTrip');if(!d.value||!d.checkValidity()){$('#tripInfo').textContent='请选择今天或更早的日期';return}
+ post('tripDate',{date:d.value})
+};
+$('#clearTrip').onclick=()=>post('tripDate',{date:''});
+$('#soundSwitch').onclick=()=>post('soundToggle');
 $('#stageBtn').onclick=()=>post('stage');
 $('#desk').onclick=()=>{document.body.classList.add('chat');sync();scrollDown()};
 $('#mood').onclick=()=>{if(host)post('theme',{value:(theme+1)%3});else setTheme((theme+1)%3)};
@@ -168,7 +184,7 @@ $('#rootBtn').onclick=()=>post('root');
 $('#refreshBtn').onclick=()=>{post('refresh');$('#counts').textContent='正在核对资料变化…'};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>ask(b.dataset.ask));
-document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if(!document.querySelector('dialog[open]'))core({paused:!visible||theme!==2})}));
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if(!document.querySelector('dialog[open]'))core({paused:!visible||theme!==2||journey.active})}));
 for(const s of ['帮我找最近三条视频','打开第一个','打开计算器','三分钟倒计时','记住我喜欢…','你记住了什么','我是谁？','现在几点了？']){
  const b=el('button','',s);b.onclick=()=>{$('#guide').close();input.value=s.replace('…','');input.focus()};$('#examples').append(b)
 }
@@ -228,13 +244,26 @@ window.receive01=msg=>{
    ({phase,mic,speak,ready,stats,timerEnd}=msg);name=stats.name||'';model=stats.model;err=msg.error;
    sync();clock();if(library.open)groups();break;
  case 'phase':phase=msg.value;sync();break;
- case 'level':gain(msg.value);if(phase==='listening')field?.energy(Math.min(1,msg.value*2.25),msg.bands);break;
+ case 'level':gain(msg.value);if(phase==='listening')journey.energy(msg.value*1.45);if(phase==='listening')field?.energy(Math.min(1,msg.value*2.25),msg.bands);break;
  case 'bands':if(phase==='listening')field?.energy(Math.min(1,level*2.25),msg.bands);break;
- case 'output':if(phase==='speaking'){field?.energy(msg.value);core({tokenRate:msg.value})}break;
+ case 'output':if(phase==='speaking'){journey.energy(msg.value);field?.energy(msg.value);core({tokenRate:msg.value})}break;
  case 'stage':pureMode(msg.active,msg.blast);break;
+ case 'tripPrefs':
+   $('#lastTrip').max=msg.today;$('#lastTrip').value=msg.date;
+   $('#soundSwitch').textContent=msg.sound?'音效已开启':'音效已关闭';
+   $('#soundSwitch').setAttribute('aria-pressed',String(msg.sound));
+   $('#tripInfo').textContent=msg.info||'';
+   journey.displayAudio(msg.sound);break;
+ case 'tripStart':
+   document.body.classList.add('travelling');
+   field?.visible(false);core({paused:true});journey.start(msg);break;
+ case 'tripEnd':
+   journey.stop();document.body.classList.remove('travelling');
+   field?.visible(visible);field?.trigger();sync();break;
+ case 'tripMove':journey.move(msg.action);break;
  case 'theme':setTheme(msg.value);break;
  case 'search':field?.search(msg.count);core({scan:true});break;
- case 'visibility':visible=msg.visible;field?.visible(visible);core({paused:!visible||theme!==2});break;
+ case 'visibility':visible=msg.visible;journey.visibility(visible);field?.visible(visible&&!journey.active);core({paused:!visible||theme!==2||journey.active});break;
  case 'notice':toast(msg.text);break;
  case 'question':
    document.body.classList.add('hasTalk');if(!pure)document.body.classList.add('chat');

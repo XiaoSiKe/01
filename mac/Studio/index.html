@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src blob:; img-src 'self' blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>零一 · 悬屏合成台</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="panels.js"></script>
+<script defer src="studio.js"></script>
+</head>
+<body>
+<header>
+ <div class="identity"><svg width="45" height="31" viewBox="0 0 52 38" aria-hidden="true"><g transform="translate(6 0) skewX(-12)"><rect x="3.5" y="5.5" width="23" height="27" rx="11.5" fill="none" stroke="currentColor" stroke-width="6"/><path d="M33 2.5h11v33h-6.5V9H33z" fill="#86b4ff"/></g></svg>悬屏合成台</div>
+ <span class="online"><i></i> 本机处理</span>
+ <div class="tools">
+  <button id="load">载入校准</button><input hidden type="file" accept=".json" id="settings">
+  <button id="save">保存校准</button>
+  <button id="import" class="primary">＋ 导入实拍</button><input hidden type="file" accept="video/mp4,video/quicktime,video/webm,video/*" id="media">
+ </div>
+</header>
+<main>
+ <section class="work">
+  <div class="topline"><span id="filename">预置场景 · 16∶9</span><span id="dims"></span><button id="guides" aria-pressed="false">四角定位</button><button id="source" aria-pressed="true">底片</button></div>
+  <div id="workbench">
+   <div id="plate">
+    <div id="mock"><div class="monitor"><div class="loop"></div></div></div>
+    <video muted playsinline preload="metadata" id="movie"></video>
+    <canvas id="overlay" aria-label="虚拟悬屏图层"></canvas>
+    <svg id="guidesLayer" xmlns="http://www.w3.org/2000/svg" aria-label="透视调整手柄"></svg>
+   </div>
+   <div id="drop">放开以载入视频</div>
+  </div>
+  <div class="transport">
+   <button id="play">▶ 播放</button>
+   <output id="now">00:00.00</output><span id="end"></span>
+   <button id="previous" title="前一帧" aria-label="前一帧">‹</button><button id="next" title="后一帧" aria-label="后一帧">›</button>
+   <button id="mute" disabled>原声关</button><button id="mark">此帧触发</button>
+  </div>
+  <div class="rail"><canvas id="timeline"></canvas><input id="seek" aria-label="定位到时间" type="range" value="0" min="0" max="20" step=".001"></div>
+  <div class="status"><span id="hint" role="status">拖入实拍，或直接播放预置场景。中间的显示器示意不会导出。</span></div>
+ </section>
+ <aside>
+  <fieldset>
+   <legend>01　空间定位</legend>
+   <div class="switch"><button data-panel="0" aria-pressed="true">左屏 · 地形</button><button data-panel="1" aria-pressed="false">右屏 · 声纹</button></div>
+   <div class="line"><label><input type="checkbox" id="enabled" checked> 显示这块屏</label><button id="reset">重置位置</button></div>
+   <label class="slide">不透明度<input type="range" min="20" max="100" value="93" id="opacity"><output id="opacityValue"></output></label>
+   <label class="slide">入场延迟<input type="range" min="0" max="1" step=".05" value="0" id="delay"><output id="delayValue"></output></label>
+   <div class="line"><label for="paper">面板材质</label><select id="paper"><option value="dark">黑曜玻璃</option><option value="light">霜白投影</option></select></div>
+   <label class="line">目的地<input id="place" type="text" maxlength="12" value="蓝湾"></label>
+  </fieldset>
+  <fieldset>
+   <legend>02　动作时间</legend>
+   <div class="pair"><label>起点 · 秒<input id="cue" type="number" min="0" max="36000" step=".01" value="1.6"></label><label>时长 · 秒<input id="duration" type="number" min="4" max="30" step=".1" value="14"></label></div>
+   <button id="sync" disabled>分析本地音轨，寻找双拍</button>
+   <p id="audioInfo">未分析时使用示意声纹。可手动选中拍手合拢的那一帧，点「此帧触发」。</p>
+  </fieldset>
+  <fieldset>
+   <legend>03　透明图层</legend>
+   <div class="pair">
+    <label>长边像素<select id="size"><option value="1920">1920</option><option value="3840">3840</option><option value="1280">1280</option><option value="source">跟随原片</option></select></label>
+    <label>帧率<select id="fps"><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select></label>
+   </div>
+   <button class="primary" id="export">导出透明序列 ZIP</button>
+   <p>只导出两侧悬屏，按起点放在实拍上方。界面数字和地形为虚拟场景。</p>
+  </fieldset>
+ </aside>
+</main>
+<dialog id="busy"><h2 id="busyTitle">生成透明帧</h2><progress id="progress" value="0" max="1"></progress><div class="line"><output id="progressText"></output><button id="cancel">取消</button></div></dialog>
+<noscript>请使用支持 JavaScript 和 WebGL 2 的桌面浏览器。</noscript>
+</body></html>

@@ -114,7 +114,7 @@ class Ear:
                 continue
             if text in FINISH:
                 self.mode("sleep")
-                self.emit({"type": "sleep"})
+                self.emit({"type": "sleep", "explicit": True})
             elif not text or text in ("在吗","你好","在不在","醒醒"):
                 self.mode("busy")
                 self.emit({"type":"wake"})

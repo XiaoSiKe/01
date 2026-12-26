@@ -6,6 +6,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self' file:; connect-src 'none'; base-uri 'none'; object-src 'none'">
 <title>零一</title>
 <link href="style.css" rel="stylesheet">
+<link href="journey.css" rel="stylesheet">
+<script defer src="city.js"></script>
+<script defer src="journey.js"></script>
 <script defer src="field.js"></script>
 <script defer src="app.js"></script>
 </head>
@@ -37,6 +40,7 @@
   <div class="identity"><img src="mark.svg" alt="01">零一</div>
   <div class="state"><i></i><span id="state">正在启动</span></div>
   <div class="tools">
+    <button id="travelBtn" title="出去走走" aria-label="出去走走"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.7 7.9-2.4 5.4-5.4 2.8 2.8-5.6z"/></svg></button>
     <button id="mood" title="切换光丝、白描与玻璃环" aria-label="更换形态"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path fill="currentColor" d="M12 3.4a8.6 8.6 0 0 0 0 17.2Z"/></svg></button>
     <button id="stageBtn" title="纯动效模式，Esc 返回" aria-label="纯动效"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></svg></button>
     <button id="new" aria-label="新对话" title="新对话 ⌘N"><svg><use href="#add"/></svg></button>
@@ -88,15 +92,44 @@
     <section class="collection"><input id="filter" type="search" placeholder="按标题筛选" aria-label="按标题筛选"><div id="files"></div></section>
   </div>
 </dialog>
+<div id="journey" class="trip" tabindex="-1" role="region" aria-label="虚拟城市漫游" hidden></div>
+<dialog id="departure">
+  <div class="heading"><h2>出去走走</h2><button id="soundSwitch">交互音效</button><button data-close aria-label="关闭"><svg><use href="#cross"/></svg></button></div>
+  <p>挑个方向。每次出发，都会生成新的街区。</p>
+  <div class="trip-places">
+    <button data-go="harbor"><svg viewBox="0 0 190 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="bay" x2="0" y2="1"><stop stop-color="#0b1632"/><stop offset=".58" stop-color="#3672be"/><stop offset="1" stop-color="#070c14"/></linearGradient></defs>
+      <rect width="190" height="110" fill="url(#bay)"/><circle cx="113" cy="44" r="18" stroke="#bde7ff" stroke-width="2" fill="none"/>
+      <path fill="#08101f" d="M0 68V28h10v21h9V34h4V18h6v16h4v22h9V44h7v18h8V51h6v12h8v-8h8v11h10v-4h7v5h20v-7h8v5h6V47h7v14h7V24h11v28h6v-9h13V33h16v36Z"/>
+      <path d="M12 55v6m14-27v17m4 3v6m119-27v7m4 5v6M7 67h123m-92 6h48m15 3h18m-21 4h18m-6 5h20m-11-14h61" stroke="#9ecbfc" opacity=".82"/></svg><b>蓝湾</b><small>夜航 · 滨海长桥</small></button>
+    <button data-go="snow"><svg viewBox="0 0 190 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="alp" x2="0" y2="1"><stop stop-color="#143658"/><stop offset=".6" stop-color="#bfe3f2"/><stop offset="1" stop-color="#070c14"/></linearGradient></defs>
+      <rect width="190" height="110" fill="url(#alp)"/><circle cx="57" cy="30" r="12" fill="#f1fcff"/>
+      <path fill="#6a96b7" d="M0 67 40 41l10 8 22-13 19 20 33-37 28 25 13-8 25 15v30H0Z"/>
+      <path fill="#dcf3ff" d="M93 54l31-35 28 25-19-9 4 12-14-18-9 16 1-10ZM49 50l23-14 13 15-13-9-7 7 1-5Z"/>
+      <path fill="#142945" d="M0 43 55 62l45 12 41-20 14 6 35-23v42H0Z"/><path fill="#080f19" d="M0 59l50 7 52 17 88-24v51H0Z"/>
+      <path stroke="#d4d3fb" fill="none" d="M95 78q15-3 23 0t-20 5 3 7"/></svg><b>雪岭</b><small>落雪 · 山谷微光</small></button>
+    <button data-go="sky"><svg viewBox="0 0 190 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="veil" x2="0" y2="1"><stop stop-color="#171734"/><stop offset=".6" stop-color="#7066a5"/><stop offset="1" stop-color="#070c14"/></linearGradient><linearGradient id="moon"><stop stop-color="#eae6ff"/><stop offset="1" stop-color="#8882c5"/></linearGradient></defs>
+      <rect width="190" height="110" fill="url(#veil)"/><circle cx="111" cy="42" r="29" fill="url(#moon)"/><ellipse cx="111" cy="42" rx="62" ry="9" transform="rotate(-16 111 42)" fill="none" stroke="#ebdeff"/>
+      <path fill="#14152f" d="M0 74V47h23V34h9v16h8v-8h17v13h14v18ZM190 69V27h-17v20h-8v13h-19v13Z"/>
+      <path d="M0 75q21-15 55-5t75 1T190 63v19H0Z" fill="#8e89c3" opacity=".65"/><path fill="#090e19" d="M0 68l41 7v8l90-13 59 6v34H0Z"/></svg><b>云港</b><small>行星 · 云海之上</small></button>
+  </div>
+  <div class="trip-settings"><label for="lastTrip">上次出城日期 · 可选</label><input type="date" id="lastTrip"><button id="setTrip">保存</button><button id="clearTrip">清除</button></div>
+  <div id="tripInfo" role="status"></div>
+  <p>只按你的记录计算相隔天数，不读取定位。说「我有点不开心」会收到出游邀请，回答「先不去」即可结束。</p>
+  <div class="trip-settings"><label>⌘G 直接出发　·　Esc 返回</label><button data-go="offer">从邀请开始 <svg><use href="#open"/></svg></button></div>
+</dialog>
 <dialog id="guide">
   <div class="heading"><h2>和零一说话</h2><button data-close aria-label="关闭"><svg><use href="#cross"/></svg></button></div>
   <p>连拍两下手，光丝从暗处展开。再拍两下收起。说「零一」或点中央光丝也能唤醒。语音对话时画面只留动效，按 Esc 返回，按空格可看本轮对话。说「换个形态」或按数字键 1、2、3 切换光丝、白描、玻璃环。</p>
   <p>打开语音唤醒后，说「零一」，听到回答再提问。也可以一口气说「零一，打开计算器」。回答后可接着问，停顿约 14 秒或说「结束对话」就回到待机。</p>
+  <p>「带我去雪山」「生成一座虚拟城市」「带我去海边」可直接出发。穿过光环后，先沿河巡航。拖动转向，WASD 移动，Q / E 升降，空格切换巡航，R 生成新城区，F 放烟花，H 显隐操作栏，M 切换音效。城市中也可以说「零一，下一站」或「零一，带我回去」。</p>
   <div id="examples"></div>
   <p>文字输入默认静音。点击回复旁的喇叭可朗读。⌘J 开始说话，⌘. 停止，⌘N 清空当前对话。关闭窗口后仍可通过菜单栏使用，⌘Q 完全退出。</p>
   <p>语音与模型运行在本机。唤醒词不能验证身份，旁人也能叫醒零一。只开放指定应用、文件与计时等操作。资料库收录的文本可用于回答，视频只索引名称与路径。</p>
   <p>在资料库的「本机目录」编辑 sources.json，再点击刷新。对话不写入历史文件，明确说「记住」的内容可在「记忆」中移除。</p>
-  <small>01 · 0.2.0　 / 　基于 VIZOR Hermes Suite · MIT</small>
+  <small>01 · 0.3.0　 / 　基于 VIZOR Hermes Suite · MIT</small>
 </dialog>
 </body>
 </html>

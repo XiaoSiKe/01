@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' file:; connect-src 'none'; base-uri 'none'">
+<title>零一 · 出去走走</title>
+<link rel="stylesheet" href="journey.css">
+<script src="city.js" defer></script>
+<script src="journey.js" defer></script>
+<script src="travel.js" defer></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#05080d;color:#f4f7ff;font:15px -apple-system,"PingFang SC",sans-serif}
+#ticket{position:fixed;inset:0;isolation:isolate;display:grid;align-content:center;justify-items:center;padding:32px;text-align:center;overflow:auto;background:radial-gradient(ellipse 42% 42% at 50% 68%,#476eaa44,transparent 95%),linear-gradient(#050609 0%,#070c15 57%,#10172b 73%,#05080d)}
+#ticket:before{content:"";position:fixed;top:62%;left:-20%;right:-20%;height:72%;transform-origin:center top;transform:perspective(340px) rotateX(76deg);background-image:radial-gradient(circle,#81acff 1px,transparent 1.2px);background-size:17px 17px;opacity:.48;mask-image:linear-gradient(transparent,black 23%,transparent 95%);z-index:-1}
+#ticket:after{content:"";width:63vmin;height:63vmin;border-radius:50%;border:1px solid #99c3ff35;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);box-shadow:inset 3px 2px 80px #466ccc1b,0 -3px 130px #6699ff19;z-index:-1}
+#ticket img{position:absolute;left:4vw;top:5vh;width:46px}#ticket small{font:12px ui-monospace,monospace;letter-spacing:.31em;color:#97bfff}
+h1{font-weight:300;font-size:clamp(34px,7.4vmin,96px);letter-spacing:.15em;margin:.44em 0 .2em}
+p{color:#b8c4d9;line-height:1.9;margin:6px}
+#board{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:4vh}
+#board button,#ticket label{font:14px -apple-system,"PingFang SC",sans-serif;color:#dce9ff}
+#board button{border:1px solid #adc6ff49;background:#10244b47;padding:16px 27px;border-radius:50px;cursor:pointer}
+#board button:hover,#board button:first-child{color:#0a1326;background:#ecf4ff}
+#ticket label{margin-top:20px;color:#97a6c4;font-size:12px}input{font:inherit;color:#deecff;border:none;border-bottom:1px solid #fff4;background:none;width:96px;text-align:center;padding:6px}
+footer{position:absolute;bottom:4vh;font-size:12px;color:#a1afc9;letter-spacing:.035em}body.on-trip #ticket{display:none}
+@media(max-height:500px){footer{display:none}#ticket img{width:28px}}
+</style></head>
+<body>
+<section id="ticket">
+ <img src="mark.svg" alt="01"><small>01　/　ELSEWHERE</small><h1>出去走走</h1>
+ <p>沿河飞过一座刚刚亮起的城。</p>
+ <div id="board"><button data-pick="offer">从邀请开始</button><button data-pick="harbor">蓝湾</button><button data-pick="snow">雪岭</button><button data-pick="sky">云港</button></div>
+ <label>距上次出城 <input max="99999" min="0" type="number" inputmode="numeric" placeholder="可留空" id="days"> 天　·　仅本次使用</label>
+ <footer>按住鼠标拖动　·　WASD 移动　·　Q / E 升降　·　空格巡航　·　R 换城　·　F 烟花　·　Esc 返回</footer>
+</section>
+<div class="trip" tabindex="-1" id="scene" hidden></div>
+</body></html>
