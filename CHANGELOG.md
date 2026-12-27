@@ -1,6 +1,12 @@
 # Changelog
 
-All notable changes to **VIZOR Hermes Suite** will be documented in this file.
+## 零一 0.4.0 · 2026-12-28
+
+- 语音对话、个人资料检索、桌面操作、城市漫游和悬屏合成都由同一个「零一.app」提供。
+- ⌘G 开始漫游，⌘I 在同一窗口切换合成台。Mac 负责素材选择、保存校准和分块导出透明序列。
+- GitHub 使用 main 发布，安装脚本在原位置更新应用，沿用本机资料库与设置。
+
+## VIZOR Hermes Suite · 上游历史
 
 ## [1.1.1] - 2026-12-12
 

@@ -17,7 +17,7 @@ header{padding-top:18px}
 .player-mark{display:block;aspect-ratio:1;object-fit:contain;flex:none}
 .identity .player-mark{width:44px;height:44px}
 .paper .player-mark{content:url("mark-black.svg")}
-.state{position:absolute;left:min(50%,calc(100% - var(--gutter) - 410px));transform:translateX(-50%);gap:8px;font-size:12px;color:#c2c8d4;letter-spacing:.065em;pointer-events:none;white-space:nowrap}
+.state{position:absolute;left:min(50%,calc(100% - var(--gutter) - 425px));transform:translateX(-50%);gap:8px;font-size:12px;color:#c2c8d4;letter-spacing:.065em;pointer-events:none;white-space:nowrap}
 i{width:6px;height:6px;display:inline-block;background:#818898;border-radius:50%}
 .mic-on .state i,.local i{background:#679eff;box-shadow:0 0 10px #477bff80}
 body:not([data-phase=idle]) .state i{background:#86baff;box-shadow:0 0 15px #3b95ff;animation:alive 1.1s ease-in-out alternate infinite}
@@ -166,6 +166,7 @@ body.paper:not(.chat) #send:hover,body.paper #send:hover{background:#2a4578}
 dialog{color-scheme:dark;--muted:#a2a8b4;--line:#ffffff17}
 .paper dialog .item{background:#ffffff07;border-color:var(--line)}
 @media(max-width:890px){.tools{gap:0}.tools button{padding:0 7px}.state{left:36%}}
+@media(max-width:800px){.state{left:32%}.tools button{padding:0 6px}}
 @media(prefers-reduced-motion:reduce){.bang .kick{display:none}}
 @media(prefers-reduced-motion:reduce){
  *{animation:none!important;transition:none!important}

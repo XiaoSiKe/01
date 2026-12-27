@@ -1,19 +1,19 @@
 <h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./mac/Web/mark.svg"><img src="./mac/Web/mark-black.svg" width="44" height="44" alt="零一玩家"></picture> 零一</h1>
 
-<p align="center">一声「零一」，或轻快地拍两下手。和 Mac 说话时，屏幕只留下声音的形状。</p>
+<p align="center">喊一声「零一」，或拍两下手。在同一个 Mac 应用里对话、查资料、漫游城市和制作悬屏。</p>
 
 <p align="center"><a href="#安装">安装</a>　·　<a href="#上手">上手</a>　·　<a href="#本机资料库">本机资料库</a>　·　<a href="#开发">开发</a>　·　<a href="#来源与许可">来源与许可</a></p>
 
 <p align="center"><img src="./assets/01/stage.jpg" width="860" alt="零一聆听时，银白与蓝紫的细线在黑底上沿涡旋舒展"></p>
 
 > [!IMPORTANT]
-> 零一 0.3.1 是 Apple Silicon Mac 上的本地语音助手。开启唤醒后，应用运行期间会使用麦克风，关闭窗口仍可通过菜单栏使用。唤醒词和拍手无法验证身份，旁人或扬声器也可能触发。公共场合请暂停唤醒。
+> 零一 0.4.0 是 Apple Silicon Mac 上的本地语音助手。开启唤醒后，应用运行期间会使用麦克风，关闭窗口仍可通过菜单栏使用。唤醒词和拍手无法验证身份，旁人或扬声器也可能触发。公共场合请暂停唤醒。
 >
 > 第一次安装会下载模型。日常对话、识别、检索与语音合成都在本机完成。无需配置云端 API。应用采用本机签名，未做 Apple 公证。
 
 ## 上手
 
-点右上角的指南针选择城市，或说「零一，带我去雪山」。[城市漫游与实拍](./mac/漫游与实拍.md) · [双侧悬屏合成](./mac/Studio/拍摄与合成.md)
+打开 **零一.app** 就能使用全部功能。对话、个人资料和桌面操作在首页。右上角的指南针打开城市漫游，双屏图标打开悬屏合成台。
 
 | 想做的事 | 操作 |
 | --- | --- |
@@ -22,6 +22,8 @@
 | 继续说 | 回答后可直接追问，约 14 秒没有讲话会回到待机。说「结束对话」可提前结束 |
 | 看文字与来源 | 纯动效时按空格或 Esc，返回窗口查看本轮内容。输入文字时默认不朗读 |
 | 换一种视觉 | 说「换个形态」，或焦点离开输入框后按 1、2、3，分别对应光丝、白描、玻璃环 |
+| 城市漫游 | 说「零一，带我去雪山」，或按 ⌘G 进入蓝湾。按 Esc 回到对话。[漫游指南](./mac/漫游与实拍.md) |
+| 悬屏合成 | 按 ⌘I 或说「打开悬屏合成台」，导入实拍、调整透视、导出透明帧。在合成台里暂停语音唤醒，返回时恢复原设置。[拍摄指南](./mac/Studio/拍摄与合成.md) |
 | 暂停与退出 | 左下角或菜单栏可暂停唤醒。⌘J 开始说话，⌘K 切换纯动效，⌘. 停止，⌘N 新建对话，⌘Q 完全退出 |
 
 <p align="center"><img src="./assets/01/flow.jpg" width="48%" alt="白描模式检索时，细线和节点向内聚拢"> <img src="./assets/01/voice.jpg" width="48%" alt="光丝模式回答时，轨迹随语音能量展开"></p>
@@ -39,7 +41,7 @@
 需要 Apple Silicon、macOS 14 或更新版本、可编译 Swift 6 的命令行工具、Git 和 [uv](https://docs.astral.sh/uv/)。请预留约 6 GB 可用空间用于模型、运行环境及安装时的临时文件。已在 Apple Silicon 的 macOS 26 环境完成构建验证。
 
 ```bash
-git clone --branch feature/elsewhere-03 https://github.com/XiaoSiKe/01.git
+git clone https://github.com/XiaoSiKe/01.git
 cd 01
 bash mac/install.sh
 open "$HOME/Applications/零一.app"
@@ -47,7 +49,15 @@ open "$HOME/Applications/零一.app"
 
 首次启动时在系统弹窗中允许麦克风。拒绝后仍可打字，可从「系统设置 → 隐私与安全性 → 麦克风」重新授权。使用个人文档时，macOS 可能另行询问文件夹访问权限。登录时打开可以在菜单栏自行开启。
 
-升级前退出零一、将旧的应用包移到废纸篓，更新代码后再次执行安装。请保留用户资料目录。若旧版授权失效，请在系统设置里检查麦克风权限。根目录的安装脚本和 [原版说明](./HERMES.md) 供 Hermes 插件使用，Mac 独立应用的入口是 `mac/install.sh`。
+以后只需维护 `main`。用 ⌘Q 退出零一，在仓库内更新并重新安装，安装程序会在原位置替换同一应用，保留资料库、模型和偏好。若旧授权失效，请在系统设置里检查麦克风权限。
+
+```bash
+git switch main
+git pull --ff-only
+bash mac/install.sh
+```
+
+根目录保留了上游的 [Hermes 插件说明](./HERMES.md) 和安装脚本。零一只需运行 `mac/install.sh`。
 
 ## 本机资料库
 
@@ -74,7 +84,7 @@ open "$HOME/Applications/零一.app"
 
 ## 开发
 
-Swift 处理窗口、麦克风、菜单栏和音频播放。三个本地工作进程分别处理唤醒识别、资料检索与推理、语音合成，使用进程内管道通信。WebGL 画面显示真实的聆听、检索和语音播放状态。页面需要由原生应用承载。
+Swift 处理窗口、麦克风、菜单栏和音频播放。三个本地工作进程分别处理唤醒识别、资料检索与推理、语音合成，使用进程内管道通信。WebGL 画面显示真实的聆听、检索和语音播放状态。助手和合成台共用一个窗口。合成台只接收手动选取的文件，不能使用助手的资料库与桌面控制接口。
 
 ```bash
 PY="$HOME/Library/Application Support/零一/runtime/bin/python"

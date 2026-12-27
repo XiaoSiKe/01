@@ -19,6 +19,8 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
     let prefs = UserDefaults.standard
     private var panel: StageWindow!
     private var web: WKWebView!
+    private var studio: Studio?
+    private var inStudio:Bool { studio?.view.isHidden == false }
     private var status: NSStatusItem!
     private var micMenu = NSMenuItem()
     private var loginMenu = NSMenuItem()
@@ -81,7 +83,9 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
                          styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],
                          backing:.buffered,defer:false)
         panel.exitStage={ [weak self] in
-            guard let self,self.pure else {return false}
+            guard let self else {return false}
+            if self.inStudio {return self.returnFromStudio()}
+            guard self.pure else {return false}
             self.endStage()
             return true
         }
@@ -91,7 +95,11 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         panel.backgroundColor = NSColor(white:0.023,alpha:1)
         panel.isReleasedWhenClosed = false
         panel.minSize=NSSize(width:750,height:570)
-        panel.contentView=web
+        let container=NSView(frame:panel.contentView?.bounds ?? panel.frame)
+        panel.contentView=container
+        web.frame=container.bounds
+        web.autoresizingMask=[.width,.height]
+        container.addSubview(web)
         panel.delegate=self
         panel.center()
         panel.setFrameAutosaveName("LingYiWindow")
@@ -127,16 +135,25 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         if panel.isMiniaturized {panel.deminiaturize(nil)}
         NSApp.activate(ignoringOtherApps:true)
         panel.makeKeyAndOrderFront(nil)
-        soundscape.visible(true)
-        event("visibility",["visible":true])
+        soundscape.visible(!inStudio)
+        event("visibility",["visible":!inStudio])
     }
     func applicationShouldHandleReopen(_ sender: NSApplication,hasVisibleWindows flag: Bool)->Bool { present();return true }
     func windowDidChangeOcclusionState(_ notification: Notification) {
-        let visible=panel.occlusionState.contains(.visible)
+        let visible = !inStudio && panel.occlusionState.contains(.visible)
         soundscape.visible(visible)
         event("visibility",["visible":visible])
     }
-    func windowWillClose(_ notification: Notification) {endStage();soundscape.visible(false);event("visibility",["visible":false])}
+    func windowShouldClose(_ sender:NSWindow)->Bool {
+        if inStudio && studio?.busy==true {NSSound.beep();return false}
+        return true
+    }
+    func windowWillClose(_ notification: Notification) {
+        returnFromStudio()
+        endStage()
+        soundscape.visible(false)
+        event("visibility",["visible":false])
+    }
 
     private func item(_ name:String,_ action:Selector,_ key:String="")->NSMenuItem {
         let i=NSMenuItem(title:name,action:action,keyEquivalent:key)
@@ -152,6 +169,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         main.addItem(item("切换纯动效",#selector(toggleStage),"k"))
         main.addItem(item("更换形态",#selector(changeMood),"l"))
         main.addItem(item("带我出去走走",#selector(quickTravel),"g"))
+        main.addItem(item("悬屏合成台",#selector(toggleStudio),"i"))
         main.addItem(item("新对话",#selector(clear),"n"))
         main.addItem(.separator())
         main.addItem(withTitle:"隐藏零一",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
@@ -175,7 +193,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
             button.setAccessibilityLabel("零一")
         }
         let menu=NSMenu()
-        menu.addItem(item("打开零一",#selector(present)))
+        menu.addItem(item("返回零一",#selector(home)))
         menu.addItem(item("开始说话",#selector(talk)))
         menu.addItem(item("切换纯动效",#selector(toggleStage)))
         menu.addItem(item("更换形态",#selector(changeMood)))
@@ -218,6 +236,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         event("theme",["value":value])
     }
     @objc func toggleStage(){
+        guard returnFromStudio() else {return}
         if pure {endStage();return}
         manualStage=true
         immerse(blast:true)
@@ -258,17 +277,53 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         restore()
         stop()
     }
+    @objc private func home() {
+        returnFromStudio()
+        present()
+    }
+    @objc private func toggleStudio(){
+        if inStudio {returnFromStudio()} else {openStudio()}
+    }
     @objc private func openStudio(){
-        if let path=Bundle.main.url(forResource:"index",withExtension:"html",subdirectory:"Studio"){
-            NSWorkspace.shared.open(path)
+        guard !locked,let container=panel.contentView else {return}
+        present()
+        if inStudio {return}
+        guard !pending else {notice("请先结束正在进行的回答。");return}
+        if studio == nil {
+            studio=Studio(container:container)
+            studio?.onReturn={ [weak self] in self?.returnFromStudio() }
         }
+        guard let studio else {notice("未找到悬屏合成台资源。");return}
+        endStage()
+        haltMic("studio")
+        soundscape.visible(false)
+        event("visibility",["visible":false])
+        web.isHidden=true
+        studio.view.isHidden=false
+        panel.makeFirstResponder(studio.view)
+    }
+    @discardableResult
+    private func returnFromStudio()->Bool {
+        guard inStudio, let studio else {return true}
+        guard !studio.busy else {return false}
+        studio.hide()
+        web.isHidden=false
+        panel.makeFirstResponder(web)
+        soundscape.visible(true)
+        event("visibility",["visible":true])
+        if !closing && !locked {startMic()}
+        return true
     }
     @objc func openRoot() { NSWorkspace.shared.open(root) }
-    @objc func lock(){locked=true;endStage();haltMic("paused")}
+    @objc func lock(){
+        locked=true
+        if inStudio {studio?.view.evaluateJavaScript("window.pauseStudio?.()")}
+        endStage();haltMic("paused")
+    }
     @objc func unlock(){locked=false;startMic()}
     @objc func sleepMac(){endStage();haltMic("paused")}
     @objc func resumeMac(){if !locked {startMic()}}
-    @objc func clear(){endStage();lastMessage="";brain?.send(["cmd":"clear"]);event("clear")}
+    @objc func clear(){guard !inStudio else {return};endStage();lastMessage="";brain?.send(["cmd":"clear"]);event("clear")}
     @objc func toggleMic(){
         if AVCaptureDevice.authorizationStatus(for:.audio) == .denied && micState=="denied" {
             if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"){NSWorkspace.shared.open(url)}
@@ -283,6 +338,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         if micState=="denied" && AVCaptureDevice.authorizationStatus(for:.audio) == .authorized {startMic()}
     }
     private func startMic(){
+        guard !inStudio else {return}
         guard wantsVoice else {haltMic("off");return}
         guard !capturing,earReady,!locked else {return}
         switch AVCaptureDevice.authorizationStatus(for:.audio){
@@ -410,6 +466,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         setPhase("listening")
     }
     @objc func talk(){
+        guard returnFromStudio() else {return}
         present()
         if !wantsVoice || micState=="denied" || micState=="error" {toggleMic();return}
         guard micState=="on" else {notice("请先允许麦克风访问，或在下方输入文字。");return}
@@ -475,7 +532,9 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
 
     private func ask(_ raw:String,voice:Bool){
         let q=raw.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard !q.isEmpty else {return}
+        guard !q.isEmpty,!inStudio else {return}
+        let localCommand = q.trimmingCharacters(in:.punctuationCharacters.union(.whitespaces))
+        if ["打开悬屏合成台","打开合成台","悬屏合成台","去合成台"].contains(localCommand) {openStudio();return}
         if !voice && !pending && handleOuting(q,voice:false) {return}
         guard brainReady else {notice("本机模型还在载入，请稍后再试。");if voice{listen()};return}
         if pending {return}
@@ -495,7 +554,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
     }
     // Scenes can be requested by speech, typing or a menu item, never by a model reply.
     @objc private func quickTravel(){
-        guard !locked,webReady else {return}
+        guard !locked,webReady,returnFromStudio() else {return}
         if pending {stop()}
         showTrip(.enter(.harbor),voice:false)
     }
@@ -653,6 +712,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
             default: break
             }
         case "soundToggle":toggleSounds()
+        case "studio":openStudio()
         case "stage":toggleStage()
         case "exit":endStage()
         case "theme":if let value=msg["value"] as? Int {theme(value)}
@@ -675,6 +735,7 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
 
     func applicationWillTerminate(_ notification: Notification) {
         closing=true
+        studio?.shutdown()
         restore()
         hush()
         timer?.cancel()

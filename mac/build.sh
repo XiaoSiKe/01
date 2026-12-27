@@ -14,10 +14,8 @@ mkdir -p "$app/Contents/MacOS" "$res/Engine" "$res/Web" "$temp/AppIcon.iconset" 
 cp Info.plist "$app/Contents/"
 cp Web/*.js Web/*.html Web/*.css Web/*.svg "$res/Web/"
 /usr/bin/python3 SoundDesign.py "$res/Sounds"
-if [[ -d Studio ]]; then
-    mkdir -p "$res/Studio"
-    cp Studio/*.html Studio/*.css Studio/*.js Studio/*.md "$res/Studio/"
-fi
+mkdir -p "$res/Studio"
+cp Studio/*.html Studio/*.css Studio/*.js Studio/*.md "$res/Studio/"
 cp Engine/*.py Engine/wake.txt ../backend-plugins/jingzhao-voice/sensevoice_worker.py "$res/Engine/"
 cp ../LICENSE "$res/"
 /usr/bin/python3 render_core.py "$res/Web/core.html"

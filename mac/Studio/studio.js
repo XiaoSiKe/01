@@ -189,11 +189,52 @@ $('media').onchange=e=>{openVideo(e.target.files[0]);e.target.value=''};
 bench.ondragover=e=>{e.preventDefault();bench.classList.add('dragging')};
 bench.ondragleave=()=>bench.classList.remove('dragging');
 bench.ondrop=e=>{e.preventDefault();bench.classList.remove('dragging');openVideo(e.dataTransfer.files[0])};
+// The app hosts this editor in its own WebKit view. Only user-picked files
+// are writable. Feed the ZIP writer in bounded chunks instead of buffering a movie.
+const native=window.webkit?.messageHandlers?.studio;
+async function nativeOutput(name){
+ const request=async packet=>{
+   try{return await native.postMessage(packet)}
+   catch(e){throw Error(e.message||String(e))}
+ };
+ if(!await request({op:'begin',name}))throw new DOMException('已取消保存','AbortError');
+ return {
+   async write(bytes){
+     for(let start=0;start<bytes.length;start+=512*1024){
+       const block=bytes.subarray(start,start+512*1024);
+       let binary='';
+       for(let j=0;j<block.length;j+=16384)binary+=String.fromCharCode(...block.subarray(j,j+16384));
+       await request({op:'append',content:btoa(binary)})
+     }
+   },
+   async close(){await request({op:'complete'})},
+   async abort(){await request({op:'abort'})}
+ }
+}
+if(native){
+ document.body.classList.add('native');
+ $('back').hidden=false;
+ $('back').onclick=()=>{if(!exporting)native.postMessage({op:'back'})};
+ $('studioStatus').lastChild.textContent=' 本机处理 · 唤醒已暂停';
+ window.pauseStudio=()=>pause()
+}
 function download(data,name){
  const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download=name;
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
-$('save').onclick=()=>download(new Blob([JSON.stringify({...scene,aspect:width/height},null,2)],{type:'application/json'}),'01-悬屏校准.json');
+$('save').onclick=async()=>{
+ const data=JSON.stringify({...scene,aspect:width/height},null,2),name='01-悬屏校准.json';
+ if(!native){download(new Blob([data],{type:'application/json'}),name);return}
+ let file;
+ try{
+   file=await nativeOutput(name);
+   await file.write(new TextEncoder().encode(data));await file.close();
+   hint('已保存悬屏校准。')
+ }catch(e){
+   if(file)await file.abort().catch(()=>{});
+   hint(e.name==='AbortError'?'已取消保存。':e.message)
+ }
+};
 $('load').onclick=()=>$('settings').click();
 $('settings').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;e.target.value='';
@@ -312,7 +353,8 @@ $('export').onclick=async()=>{
  pause();exporting=true;cancelled=false;
  let file=null;
  try{
-  if(window.showSaveFilePicker){
+  if(native){file=await nativeOutput(name)}
+  else if(window.showSaveFilePicker){
    const handle=await window.showSaveFilePicker({suggestedName:name,types:[{description:'透明帧序列 ZIP',accept:{'application/zip':['.zip']}}]});
    file=await handle.createWritable()
   }

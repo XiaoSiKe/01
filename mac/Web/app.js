@@ -99,6 +99,7 @@ function pureMode(value,blast=false){
  }
  sync()
 }
+$('#studioBtn').onclick=()=>post('studio');
 $('#travelBtn').onclick=()=>{
  if(!host){location.href='travel.html';return}
  $('#departure').showModal()
