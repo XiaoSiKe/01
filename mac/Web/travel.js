@@ -10,7 +10,7 @@
    if(!enabled||document.hidden)return;
    if(!audio.has(key)){
      const clip=new Audio('../Sounds/'+key+'.wav');
-     clip.volume=key==='wind'?.34:.66;clip.loop=key==='wind';audio.set(key,clip)
+     clip.loop=['snow','sky','wind'].includes(key);clip.volume=clip.loop?.30:.60;audio.set(key,clip)
    }
    const clip=audio.get(key);
    clip.currentTime=0;clip.play().catch(()=>{})
@@ -30,7 +30,7 @@
    if(cmd==='tripControl'){
      if(action==='audio'){
        enabled=!enabled;view.displayAudio(enabled);
-       if(!enabled)silence();else if(landed)play('wind')
+       if(!enabled)silence();else if(landed)play(world==='harbor'?'wind':world)
      }else if(action==='repeat')launch(world);
      else if(action!=='failed'){
        silence();play('return');world=null;landed=false;
@@ -38,10 +38,10 @@
      }
    }
    if(cmd==='tripCue'&&id===serial){
-     play(cue);if(cue==='arrive'){landed=true;play('wind')}
+     play(cue);if(cue==='arrive'){landed=true;play(world==='harbor'?'wind':world)}
    }
  }
  view.displayAudio(enabled);
  for(const button of document.querySelectorAll('[data-pick]'))button.onclick=()=>launch(button.dataset.pick);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)silence();else if(landed)play('wind')})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)silence();else if(landed)play(world==='harbor'?'wind':world)})
 })();

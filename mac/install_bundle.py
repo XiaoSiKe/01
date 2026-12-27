@@ -44,7 +44,7 @@ def install(staged):
     resources = staged / "Contents/Resources"
     for part in ("Web/index.html", "Web/city.js", "Web/journey.js", "Studio/index.html",
                  "Engine/listen.py", "Engine/assistant01.py", "Engine/speak01.py",
-                 "Sounds/wake.wav", "MenuMarkTemplate.png", "AppIcon.icns"):
+                 "Sounds/wake.wav", "Sounds/power.wav", "Sounds/fire.wav", "Sounds/snow.wav", "Sounds/sky.wav", "MenuMarkTemplate.png", "AppIcon.icns"):
         if not (resources/part).is_file():
             raise SystemExit(f"构建缺少 {part}，未更改原安装。")
     TARGET.parent.mkdir(parents=True,exist_ok=True)

@@ -51,7 +51,8 @@ class Ear:
         self.stream = self.kws.create_stream()
         self.found = False
         self.tail = np.empty(0, np.float32)
-        self.guard = 6 if state == "active" else 0
+        # Keep the start of a quick follow-up. Discard only the speaker tail.
+        self.guard = 2 if state == "active" else 0
         self.deadline = time.monotonic() + 14 if state == "active" else 0
 
     def feed(self, samples):
@@ -112,7 +113,7 @@ class Ear:
                 text = text[match.end():].strip()
             if not text and not match:
                 continue
-            if text in FINISH:
+            if re.sub(r"[，。！？、,!?\s]","",text) in FINISH:
                 self.mode("sleep")
                 self.emit({"type": "sleep", "explicit": True})
             elif not text or text in ("在吗","你好","在不在","醒醒"):

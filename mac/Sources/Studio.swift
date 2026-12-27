@@ -8,6 +8,7 @@ import WebKit
 final class Studio: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     let view: WKWebView
     var onReturn: (() -> Void)?
+    var onCue: ((SceneAudio.Cue) -> Void)?
     private let page: URL
     private var output: Output?
     private var choosingFile = false
@@ -79,6 +80,8 @@ final class Studio: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessag
         }
         do {
             switch op {
+            case "preview":
+                if !view.isHidden && !busy {onCue?(.unfold)}
             case "back":
                 if !busy {onReturn?()}
             case "begin":
@@ -111,6 +114,7 @@ final class Studio: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessag
                 guard let output else {replyHandler(nil,"导出已取消。");return}
                 try output.finish()
                 self.output=nil
+                onCue?(.seal)
             case "abort":
                 output?.cancel()
                 output=nil

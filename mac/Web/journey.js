@@ -23,24 +23,47 @@
    '<div class="trip-index"><div class="trip-kicker"></div><strong></strong><small></small></div>'+
    '<div class="trip-request"><p>要不要出去走走？</p><div>'+picks+'<button data-do="cancel">先不去</button></div></div>'+
    '<div class="trip-place"><small></small><h2></h2><p></p></div>'+
-   '<div class="trip-top"><span class="trip-code"></span><span class="trip-mode"></span></div>'+
+   '<div class="trip-top"><span class="trip-code"></span><span class="trip-meter" aria-hidden="true"></span><span class="trip-mode"></span></div>'+
    '<div class="trip-bottom"><div class="trip-hint">拖动转向　WASD 移动　Q / E 升降　空格 巡航　F 烟花　H 隐藏</div>'+
    '<div class="trip-bar"><button data-do="back" title="退出漫游 · Esc">'+icon('leave')+'返回</button>'+
    '<div class="trip-divider"></div>'+picks+
    '<button data-do="repeat" title="生成同一主题的新城区">'+icon('repeat')+'新城区</button>'+
    '<div class="trip-divider"></div><button data-do="pilot"></button><button data-do="audio" aria-label="切换环境声"></button>'+
-   '</div></div><div class="trip-error" hidden>无法载入城市。请打开支持 WebGL 2 的浏览器。<button data-do="back">返回</button></div>';
+   (window.webkit?.messageHandlers?.lingyi ? '<button data-do="chat" title="旅途中对话 · T">对话</button>' : '')+
+   '</div></div><div class="trip-dialogue"><output aria-live="polite"></output>'+
+   '<form hidden><input aria-label="旅途中对话" maxlength="1800" autocomplete="off" placeholder="边走边聊，或说「下一站」"><button>发送</button></form></div>'+
+   '<div class="trip-error" hidden>无法载入城市。请打开支持 WebGL 2 的浏览器。<button data-do="back">返回</button></div>';
  const motion=matchMedia('(prefers-reduced-motion:reduce)').matches;
  function create01Journey(root,send) {
    root.innerHTML=markup;
    const find=k=>root.querySelector(k), sky=find('.trip-stars'), space=find('.trip-space');
    const cx=sky.getContext('2d'), panel=find('.trip-index'), title=find('.trip-place');
+   const dialogue=find('.trip-dialogue'),form=dialogue.querySelector('form'),entry=form.querySelector('input');
+   const result=dialogue.querySelector('output'),meter=find('.trip-meter');
+   let readingUntil=0,waiting=false;
+   function composer(open){
+     form.hidden=!open;
+     if(open){fixedQuiet=false;showNav();entry.focus()}
+     else if(scene)root.focus({preventScroll:true})
+   }
+   form.onsubmit=e=>{
+     e.preventDefault();
+     if(waiting||!entry.value.trim())return;
+     send('ask',{text:entry.value.trim()});entry.value='';composer(false)
+   };
+   function caption(text,pending=false){
+     waiting=pending;
+     form.querySelector('button').disabled=pending;
+     result.textContent=text;
+     readingUntil=pending?Infinity:t+clamp(text.length*.19,4.5,20);
+     result.hidden=!text;
+   }
    const tones=['#ceddff','#75b3ff','#6583fb','#aa9cff','#ecf6ff'];
    let w=0,h=0,R=0,dpr=0;
    let city=null,scene=null,serial=0,raf=0,prev=0,t=0,manual=false,muted=false;
    let visible=true,energy=0,volume=0,pressed=null,lastInput=0;
    let gateAt=0,arrivalAt=0,announced=false,firePending=false;
-   let fixedQuiet=false;
+   let fixedQuiet=false,queuedMove=null;
    const sent=new Set(),holds=new Map(),down=new Set();
    const sample=(i,octave)=>{let z=Math.sin(i*128.951+octave*306.312)*16737.814;return z-Math.floor(z)};
    const dust=Array.from({length:2180},(_,i)=>({
@@ -191,27 +214,31 @@
    }
    function manualMode(flag){
      const next=!!flag;
-     if(manual!==next){clearKeys();city?.auto(!next);manual=next;refreshPilot()}
+     if(manual!==next){
+       const pointer=pressed;clearKeys();pressed=pointer;
+       city?.auto(!next);manual=next;refreshPilot()
+     }
    }
    function move(action){
      if(action==='fire'&&scene?.world){
-       if(!city?.fireworks())firePending=true;
+       if(city?.fireworks())send('tripCue',{cue:'fire',serial});else firePending=true;
        return
      }
-     if(!flying())return;
-     if(action==='hide'){fixedQuiet=true;root.classList.remove('can-fly');return}
+     if(!flying()){if(scene?.world)queuedMove=action;return}
+     if(action==='chat'){composer(form.hidden);return}
+     if(action==='hide'){fixedQuiet=true;result.hidden=true;root.classList.remove('can-fly');return}
      if(action==='help'){fixedQuiet=false;showNav();return}
      if(action==='auto'||action==='manual'||action==='pilot'){
        manualMode(action==='pilot'?!manual:action==='manual');showNav();return
      }
-     const key={up:'KeyE',down:'KeyQ',forward:'KeyW'}[action];
+     const key={up:'KeyE',down:'KeyQ',forward:'KeyW',backward:'KeyS'}[action];
      if(key){
-       manualMode(true);
+       manualMode(true);showNav();
        city.key(key,true);down.add(key);clearTimeout(holds.get(key));
        holds.set(key,setTimeout(()=>{city?.key(key,false);down.delete(key);holds.delete(key)},850))
      }
      if(action==='left'||action==='right'){
-       manualMode(true);city.move(action==='left'?-170:170,0)
+       manualMode(true);showNav();city.move(action==='left'?-170:170,0)
      }
    }
    function click(action){
@@ -229,6 +256,9 @@
      return true
    }
    function frame(ms) {
+     try{advance(ms)}catch(error){console.error('01 journey',error);fail()}
+   }
+   function advance(ms) {
      raf=0;
      if(!scene||document.hidden||!visible||root.classList.contains('trip-failed'))return;
      const dt=prev?Math.min((ms-prev)*.001,.12):0;prev=ms;t+=dt;
@@ -250,19 +280,24 @@
          const a=smooth(arrivalAt-.5,arrivalAt+1.15,t);
          space.style.opacity=String(a);
          if(t>=arrivalAt+.1)cue('arrive');
-         try{
-           const elapsed=Math.max(0,t-arrivalAt);
-           city.draw({time:elapsed,dt,arrival:motion?1:smooth(0,8.8,elapsed),energy})
-         }catch(e){console.warn(e.message);fail();return}
-         if(firePending&&elapsed>=8.85){city.fireworks();firePending=false}
+         const elapsed=Math.max(0,t-arrivalAt);
+         const pose=city.draw({time:elapsed,dt,arrival:motion?1:smooth(0,8.8,elapsed),energy});
+         if(pose&&root.classList.contains('can-fly')){
+           const level='高度 '+Math.round(pose.y)+' m　·　航向 '+String((Math.round(pose.bearing*180/Math.PI)%360+360)%360).padStart(3,'0')+'°';
+           if(meter.textContent!==level)meter.textContent=level
+         }
+         if(firePending&&city.fireworks()){firePending=false;send('tripCue',{cue:'fire',serial})}
          if(!announced&&elapsed>=.55){
            announced=true;
-           if(motion){city.auto(false);manual=true;refreshPilot()}
+           if(motion)manualMode(true);
+           showNav();
+           if(queuedMove){const command=queuedMove;queuedMove=null;move(command)}
          }
-         const shown=smooth(.5,1.55,elapsed)*(1-smooth(4.2,5.75,elapsed));
+         const shown=smooth(.5,1.55,elapsed)*(1-smooth(3.65,4.85,elapsed))*Number(!fixedQuiet&&form.hidden&&result.hidden);
          title.style.opacity=String(shown);
          title.style.setProperty('--trip-shift',motion?'0px':(1-shown)*14+'px');
-         if(t-lastInput>3.75)root.classList.remove('can-fly')
+         if(!result.hidden&&t>=readingUntil)result.hidden=true;
+         if(t-lastInput>4.5&&form.hidden&&!find('.trip-bar').matches(':focus-within'))root.classList.remove('can-fly')
        }
      }else if(t>45&&!sent.has('timeout')){
        sent.add('timeout');send('tripControl',{action:'cancel'})
@@ -275,7 +310,9 @@
      else if(scene&&!raf)raf=requestAnimationFrame(frame)
    }
    function start(msg){
-     cancelAnimationFrame(raf);clearKeys();sent.clear();prev=0;announced=false;firePending=false;
+     cancelAnimationFrame(raf);raf=0;clearKeys();sent.clear();
+     queuedMove=null;entry.value='';form.hidden=true;caption('');meter.textContent='';
+     prev=0;announced=false;firePending=false;
      const continuing=!!scene?.world;
      scene=msg;serial=msg.serial;t=0;energy=0;volume=0;manual=false;fixedQuiet=false;lastInput=-10;
      const rapid=['depart','jump'].includes(msg.transition);
@@ -308,7 +345,7 @@
    }
    function stop(){
      scene=null;cancelAnimationFrame(raf);raf=0;prev=0;clearKeys();
-     root.hidden=true;root.className='trip';
+     root.hidden=true;root.className='trip';entry.value='';caption('');
      if(city){city.destroy();city=null}
    }
    root.addEventListener('click',e=>{
@@ -317,10 +354,10 @@
      else if(b?.dataset.do)click(b.dataset.do)
    });
    root.addEventListener('pointerdown',e=>{
-     if(!flying()||e.target.closest('button'))return;
+     if(!flying()||e.target.closest('button,.trip-dialogue'))return;
      root.setPointerCapture(e.pointerId);pressed=[e.clientX,e.clientY];
    });
-   root.addEventListener('dblclick',e=>{if(flying()&&!e.target.closest('button'))move('fire')});
+   root.addEventListener('dblclick',e=>{if(flying()&&!e.target.closest('button,.trip-dialogue'))move('fire')});
    root.addEventListener('pointerup',()=>pressed=null);
    root.addEventListener('pointercancel',()=>pressed=null);
    root.addEventListener('pointermove',e=>{
@@ -333,13 +370,18 @@
      }
    });
    root.addEventListener('wheel',e=>{
-     if(!flying())return;
+     if(!flying()||e.target.closest('.trip-dialogue'))return;
      e.preventDefault();manualMode(true);city.zoom(e.deltaY);showNav()
    },{passive:false});
    window.addEventListener('blur',clearKeys);
    document.addEventListener('visibilitychange',()=>visibility(visible));
    window.addEventListener('keydown',e=>{
      if(!scene||e.metaKey||e.ctrlKey||e.altKey)return;
+     if(!form.hidden){
+       if(e.code==='Escape'&&!e.isComposing){e.preventDefault();composer(false)}
+       e.stopImmediatePropagation();return
+     }
+     if(e.code==='KeyT'&&scene.world&&find('[data-do=chat]')){e.preventDefault();composer(true);return}
      if(e.code==='Tab'){if(flying())move('help');return}
      if(e.target.tagName==='BUTTON'&&e.code==='Enter')return;
      e.stopImmediatePropagation();e.preventDefault();
@@ -347,17 +389,18 @@
      if(e.repeat)return;
      if(/^Digit[123]$/.test(e.code)){send('trip',{world:Object.keys(worlds)[Number(e.key)-1]});return}
      if(e.code==='KeyF'){move('fire');return}
+     if(e.code==='KeyM'){click('audio');return}
+     if(e.code==='KeyR'&&scene.world){click('repeat');return}
+     if(e.code==='Space'){move('pilot');return}
      if(!flying())return;
      if(e.code==='KeyH'){move(root.classList.contains('can-fly')?'hide':'help');return}
-     if(e.code==='KeyM'){click('audio');return}
-     if(e.code==='KeyR'){click('repeat');return}
-     if(e.code==='Space'){move('pilot');return}
      if(/^(Key[WASDQE]|Arrow(Left|Right|Up|Down)|Shift(Left|Right))$/.test(e.code)){
-       manualMode(true);down.add(e.code);city.key(e.code,true)
+       manualMode(true);showNav();down.add(e.code);city.key(e.code,true)
      }
    },true);
    window.addEventListener('keyup',e=>{if(down.delete(e.code))city?.key(e.code,false)});
-   return {start, stop, move, visibility, displayAudio,energy(v){volume=Math.max(volume,clamp(v))},get active(){return !!scene}}
+   space.addEventListener('webglcontextlost',e=>{e.preventDefault();if(scene)fail()});
+   return {start, stop, move, caption, visibility, displayAudio,energy(v){volume=Math.max(volume,clamp(v))},get active(){return !!scene}}
  }
  window.create01Journey=create01Journey
 })();

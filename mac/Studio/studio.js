@@ -44,11 +44,15 @@ function render(){
  if(draw)draw(current,scene,peaks?energy:null);
  $('now').textContent=timecode(current);$('end').textContent='/ '+timecode(length());
  seek.max=length();seek.value=current;timeline();
+ $('studioStatus').classList.toggle('playing',playing());
  $('play').textContent=playing()?'Ⅱ 暂停':'▶ 播放';
 }
 function tick(ts){
  raf=0;if(exporting)return;
- if(simPlaying)current=(ts-simStart)/1000;
+ if(simPlaying){
+   const old=current;current=(ts-simStart)/1000;
+   if(old<scene.cue && current>=scene.cue)native?.postMessage({op:'preview'})
+ }
  else if(live())current=movie.currentTime;
  if(simPlaying&&current>=length()){simPlaying=false;current=length()}
  if(ts-last>1000/45||!playing()){render();last=ts}
@@ -149,7 +153,7 @@ function cue(t){
 }
 $('cue').onchange=e=>cue(+e.target.value||0);
 $('duration').onchange=e=>{scene.duration=clamp(+e.target.value||4,4,30);e.target.value=scene.duration;cue(scene.cue)};
-$('mark').onclick=()=>{pause();cue(current)};
+$('mark').onclick=()=>{pause();cue(current);native?.postMessage({op:'preview'})};
 $('play').onclick=toggle;
 seek.oninput=e=>jump(+e.target.value);
 $('previous').onclick=()=>jump(current-1/+$('fps').value);

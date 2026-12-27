@@ -73,3 +73,9 @@ dialog h2{font-size:16px;margin:0 0 12px}
 progress{width:100%;accent-color:var(--blue)}
 @media(max-width:920px){.online{display:none}header{padding:0 14px;gap:6px}.tools{gap:0}.tools button{padding:7px}.work{padding:0 12px}main{grid-template-columns:minmax(0,1fr) 275px}.transport{gap:3px}}
 @media(max-width:780px){main{display:block;height:auto}.work{height:73vh;min-height:506px}aside{overflow:visible;border:0}.identity span{display:none}.tools button,.transport button{font-size:11px}.transport button{padding:5px}.transport output,#end{font-size:10px}.topline{font-size:11px}#dims{font-size:0}}
+
+.online.playing i{background:#a0deff;box-shadow:0 0 9px #65bfff}
+@media(prefers-reduced-motion:no-preference){
+ .online.playing i{animation:studio-live 1.1s linear alternate infinite}
+ @keyframes studio-live{from{opacity:.56}to{opacity:1}}
+}

@@ -21,9 +21,9 @@ final class Outing {
             }
         }
         static func named(in s: String) -> Self? {
-            if s.contains("雪") || s.contains("山谷") || s.contains("冰川") {return .snow}
+            if s.contains("雪山") || s.contains("雪岭") || s.contains("雪景") || s=="雪" || s.contains("雪林") || s.contains("山谷") || s.contains("冰川") {return .snow}
             if s.contains("天空") || s.contains("云端") || s.contains("云上") || s.contains("云港") || s.contains("云岗") || s.contains("云冈") || s.contains("星空") || s.contains("太空") {return .sky}
-            if s.contains("海边") || s.contains("大海") || s.contains("蓝湾") || s.contains("蓝弯") || s.contains("港口") || s.contains("江边") || s=="海" || s.hasSuffix("看海") || s.contains("滨水") {return .harbor}
+            if s.contains("海边") || s.contains("大海") || s.contains("蓝湾") || s.contains("蓝弯") || s.contains("港口") || s.contains("江边") || s=="海" || s.hasSuffix("看海") || s.hasSuffix("看海吧") || s.contains("滨水") {return .harbor}
             return nil
         }
     }
@@ -83,16 +83,22 @@ final class Outing {
             s=String(s.dropFirst(name.count));break
         }
         func includes(_ terms:[String])->Bool {terms.contains { s.contains($0) }}
+        if includes(["台词","电影里","他的视频","能不能实现","别人说","写一段","测试一下","怎么做","这段代码","这句话","如果我说"]) {return nil}
+        if includes(["不要退出","别退出","不要返回","不用返回","不想返回","别带我回去","不要带我回去","别放烟花","不要结束","先别结束","别结束"]) {return nil}
         if active && includes(["先不去了","不想去","不去了","不用了","回去吧","返回桌面","结束旅行","结束旅程","回到现实","结束漫游","回家吧","回到零一","退出城市","离开这里","带我回去","结束散心"]) {
             return offering ? .decline : .leave
         }
         if offering && ["不","算了","不要","算了吧","不了","不用","我想静静","先不去","下次吧"].contains(s) {return .decline}
         if active && ["返回","退出","停止","结束","退出漫游","回家"].contains(s) {return .leave}
+        if active,let change=s.range(of:"改去") ?? s.range(of:"换去") ?? s.range(of:"还是去"),
+           let destination=World.named(in:String(s[change.upperBound...])), !includes(["不要改去","别改去","不要换去","别换去"]) {
+            return .enter(destination)
+        }
         if includes(["不想","不要","别带","不需要","不用带","先别","自伤","自残","自杀","不想活","活不下去","伤害自己","结束生命"]) {return nil}
         if world != nil {
-            if includes(["放烟花","放一场烟花","放个烟花","来一场烟花","看烟花","放点烟花","再放一次","烟花秀","烟火秀"]) {return .control("fire")}
+            if ["放烟花","放一场烟花","放个烟花","来一场烟花","看烟花","放点烟花","再放一次","烟花秀","烟火秀","我想看烟花","帮我放烟花","放烟花吧","来点烟花"].contains(s) {return .control("fire")}
             if includes(["换一座","重新生成","再来一座","重新造一座","换一座城","再换一座","换个城市","换个地方","换一个城市","换一个地方","下一个城市"]) {return .enter(World.named(in:s) ?? world ?? .harbor)}
-            if ["下一站","换一个","再来一个","换一站"].contains(s) {
+            if ["下一站","换一个","再来一个","换一站","去下一站","带我去下一站","下一站吧"].contains(s) {
                 switch world {case .harbor:return .enter(.snow);case .snow:return .enter(.sky);default:return .enter(.harbor)}
             }
             let cues:[String:[String]]=[
@@ -102,21 +108,22 @@ final class Outing {
                 "down":["下降","往下飞","飞低一点","低一点"],
                 "left":["往左看","向左转","左转","看看左边"],
                 "right":["往右看","向右转","右转","看看右边"],
-                "forward":["往前飞","向前飞","靠近一点","再近一点"],
+                "forward":["往前飞","向前飞","靠近一点","再近一点","前进"],
+                "backward":["后退","往后飞","往后退","退一点"],
                 "quiet":["静音","关掉音效","关闭音效","安静一点"],
                 "sound":["打开音效","恢复声音","恢复音效"],
                 "hide":["隐藏界面","隐藏提示","干净画面","清屏"],
                 "help":["操作提示","怎么飞","显示提示","操作指南"]]
             for (action,words) in cues where words.contains(s){return .control(action)}
         }
-        if includes(["台词","电影里","他的视频","能不能实现","别人说","写一段","测试一下","怎么做","这段代码"]) {return nil}
         let dest=World.named(in:s)
+        let bareDestination = s.range(of:"^(?:好|好的|那|那就|就|换|改|现在|我们|想|要|去|看|看看|去看|去看看|飞去|飞到|到|选|换到|来)*?(?:海边|蓝湾|蓝弯|雪岭|雪山|山谷|云港|云岗|云冈|云端|云上|天空|大海|海)(?:吧|好了|走走|看看|去|了)?$",options:.regularExpression) != nil
         let direct = includes(["带我去","带我出","带我走","带我逛","陪我去","我想去","我想看","想去看看","带我到","去一趟","我们去","咱们去","带我看看","带我看","带我飞","切换到","去看","换成","现在去"])
         let scene = includes(["虚拟城市","虚拟的城市","虚拟世界","虚拟旅行","虚拟空间","虚拟的世界","虚拟城","虚拟的城","漫游","出去走走","出去玩","出去转转","出去散心","出城走走","一座城","兜兜风","兜风","散散心"])
         if (scene && (direct || includes(["生成","造一座","一下","出发","打开","开始","散散心","出去走走","进入"]))) ||
-            (direct && dest != nil) || (active && dest != nil && s.count<=12) ||
+            (direct && dest != nil) || ((active || s.hasPrefix("去")) && dest != nil && bareDestination) ||
             ["虚拟城市","出发","开始旅行","带我散心","带我离开这里","出去转转","带我出去","带我出去吧","造座城"].contains(s) ||
-            (offering && ["好","好的","好啊","好吧","好呀","可以","可以啊","嗯","嗯嗯","行","走","走吧","去吧","去","随便","你选","都行","带我去吧","好走吧"].contains(s)){
+            (offering && ["好","好的","好啊","好吧","好呀","可以","可以啊","嗯","嗯嗯","行","走","走吧","去吧","去","随便","你选","都行","带我去吧","好走吧","好出发","好的出发","出发吧","可以出发","我们出发吧"].contains(s)){
             if let count=Self.days(in:s){spokenDays=count}
             return .enter(dest ?? .harbor)
         }
@@ -133,10 +140,11 @@ final class Outing {
 /// Short non-musical cues are mixed independently of the user's system volume.
 @MainActor
 final class SceneAudio {
-    enum Cue:String,CaseIterable {case wake,sense,scan,portal,arrive,wind,ritualReturn="return"}
+    enum Cue:String,CaseIterable {case wake,sense,scan,portal,arrive,wind,sky,snow,fire,power,locate,seal,unfold,ritualReturn="return"
+        var loop:Bool {self == .wind || self == .snow || self == .sky}}
     private var bank:[Cue:AVAudioPlayer]=[:]
     private var duck=false
-    private var inWorld=false
+    private var ambience:Cue?
     private var paused=false
     private let prefs=UserDefaults.standard
     var enabled:Bool {
@@ -147,13 +155,13 @@ final class SceneAudio {
         if let cached=bank[key]{return cached}
         guard let src=Bundle.main.url(forResource:key.rawValue,withExtension:"wav",subdirectory:"Sounds"),
               let p=try? AVAudioPlayer(contentsOf:src) else {return nil}
-        p.numberOfLoops=key == .wind ? -1 : 0
+        p.numberOfLoops=key.loop ? -1 : 0
         p.prepareToPlay()
         bank[key]=p
         return p
     }
     private func gain(_ key:Cue)->Float {
-        if key == .wind {return duck ? 0.085 : 0.29}
+        if key.loop {return duck ? 0.085 : 0.29}
         return duck ? 0.22 : (key == .wake ? 0.38 : 0.60)
     }
     func talking(_ value:Bool) {
@@ -164,16 +172,22 @@ final class SceneAudio {
         guard enabled,!paused,let p=player(key) else {return}
         p.currentTime=0
         p.volume=gain(key)
-        p.play()
+        if key == .seal,let sweep=bank[.locate],sweep.isPlaying,sweep.currentTime<0.32 {
+            p.play(atTime:p.deviceCurrentTime+0.32-sweep.currentTime)
+        } else {p.play()}
     }
-    func arrived() {inWorld=true;cue(.arrive);resumeWind()}
+    func arrived(_ world:Outing.World){
+        ambience = world == .sky ? .sky : world == .snow ? .snow : .wind
+        cue(.arrive)
+        resumeWind()
+    }
     func visible(_ value:Bool){paused = !value;if value {resumeWind()} else {silence()}}
-    func end() {inWorld=false;silence()}
+    func end() {ambience=nil;silence()}
     private func resumeWind(){
-        guard inWorld,enabled,!paused,let p=player(.wind),!p.isPlaying else {return}
+        guard let ambience,enabled,!paused,let p=player(ambience),!p.isPlaying else {return}
         p.volume=0
         p.play()
-        p.setVolume(gain(.wind),fadeDuration:1.8)
+        p.setVolume(gain(ambience),fadeDuration:1.8)
     }
     private func silence(){for p in bank.values {p.stop();p.currentTime=0}}
 }

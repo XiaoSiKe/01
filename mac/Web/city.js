@@ -22,7 +22,6 @@
   const shared = `
     precision highp float;
     precision highp int;
-    precision highp int;
     uniform vec3 eye,front,rightAxis,upAxis;
     uniform vec2 span,res;
     uniform float clockS,mirror,arrival,audio,density,seed01;
@@ -182,6 +181,13 @@
         vec3 wet=sea(d);
         float mesh=gridEdge(pos.xz*.125,1.);
         wet=mix(vec3(.007,.021,.046)+accent()*.27*mesh,wet,phase);
+        // The two threads trace the actual outbound and return legs of track().
+        float u=clamp(pos.z/208.,-1.,1.);
+        float side=sqrt(max(0.,1.-u*u));
+        float lane=abs(abs(pos.x)-(7.8*side+1.22*side*(4.*u*u-1.)));
+        float trail=exp(-lane*.61)+1.4*exp(-lane*2.8);
+        float lead=1.-smoothstep(.0,43.,abs(pos.z-170.+arrival*472.));
+        wet+=accent()*trail*(.18+lead)*(1.-smoothstep(.56,.91,arrival))*(1.-smoothstep(205.,209.,abs(pos.z)));
         pixel=vec4(fog(wet,pos),1.);
         return;
       }
@@ -712,7 +718,9 @@
         return false;
       }
       function steer(dt,entry){
-        if(entry<.9999||!arrived){
+        // Taking control during the descent keeps the current pose.
+        if(!guide&&!arrived)arrived=true;
+        if(!arrived){
           const a=track(0),t=smooth(.04,1,entry);
           const side=(seed&1)?-1:1;
           camera.x=a.x+side*(89*Math.pow(1-t,2.18)+14*Math.sin(t*tau)*Math.pow(1-t,2.));
@@ -805,6 +813,7 @@
         }
         if(mirrorReady)render(true);
         render(false);
+        return camera;
       }
       return {setWorld,draw,move,key,zoom,auto,fireworks,destroy};
     }catch(error){

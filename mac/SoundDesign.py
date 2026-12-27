@@ -212,6 +212,65 @@ def waterfront(s):
     s.loop(14)
 
 
+def power(s):
+    # A pressure change in the centre, then the two edges of the lens open.
+    s.texture(3, (0, 90, 0, 0), (.19, 135, .59, 0), (.55, 104, .28, 0), (1.42, 68, 0, 0))
+    for side in [-1, 1]:
+        s.texture(2, (0, 310, 0, 0), (.26, 520, .12, side*.12),
+                  (.49, 1760, .18, side*.43), (1.27, 4700, 0, side*.93))
+        s.fleck(.47+side*.008, .58, 2610, .10, side*.61, 18)
+    s.fleck(.486, .08, 4420, .27, 0)
+
+
+def locate(s):
+    # Short irregular ticks sweep from the identity to the index.
+    for i, t in enumerate([0, .074, .136, .179, .217, .244, .266, .294]):
+        s.fleck(t, .031, 1660+220*i, .12+.015*i, -.73+i*.19, 6)
+    s.texture(3, (0, 560, 0, -.62), (.19, 1100, .12, .08), (.44, 1820, 0, .63))
+    s.fleck(.33, .22, 390, .39, .56, 4)
+
+
+def seal(s):
+    s.fleck(.001, .047, 3270, .31, .12, 6)
+    s.fleck(.015, .28, 189, .64, 0, 4)
+    s.fleck(.021, .33, 1780, .17, -.08, 13)
+
+
+def unfold(s):
+    for side in [-1, 1]:
+        s.texture(1.2, (0, 740, 0, 0), (.046, 1570, .24, .26*side),
+                  (.16, 2610, .12, .63*side), (.38, 4350, 0, .93*side))
+        s.fleck(.113+side*.012, .14, 910, .09, side*.38)
+
+
+def fire(s):
+    # Three ignition delays match the ballistic launch in city.js.
+    for t, pan in [(0, 0), (.58, -.44), (1.16, .44)]:
+        k=t+1.14+t/.58*.10
+        s.texture(7, (t, 780, 0, pan), (t+.09, 1260, .12, pan), (k-.06, 2640, 0, pan))
+        s.fleck(k, .43, 135, .57, pan, 1.1)
+        s.fleck(k, .17, 710, .21, pan, 1.6)
+        for _ in range(46):
+            s.fleck(k+s.rng.random()**2*.88, s.rng.uniform(.016,.083),
+                    s.rng.uniform(1600,6100), .024+s.rng.random()*.065, pan+s.rng.uniform(-.43,.43))
+
+
+def altitude(s, snow):
+    for side in [-1, 1]:
+        for i in range(2):
+            hz=(370 if snow else 220)*(1+i*1.9)
+            air=[(j*1.1, hz*s.rng.uniform(.51,1.37), s.rng.uniform(.026,.14)/(1+i),
+                  side*s.rng.uniform(.24,.84)) for j in range(15)]
+            s.texture(2 if snow else 4,*air)
+        if snow:
+            for _ in range(86):
+                s.fleck(s.rng.uniform(.05,15.1), .13, s.rng.uniform(2600,5700),
+                        s.rng.uniform(.005,.02), side*s.rng.random())
+        else:
+            s.texture(2, (1, 113, 0, side*.85),(6.8, 127,.11, side*.54),(12.6,78,0,-side*.71))
+    s.loop(14)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Render 01's stereo interaction sounds.")
     parser.add_argument("directory", type=Path)
@@ -221,10 +280,15 @@ def main():
             ("wake", .65, -13, wake), ("sense", .85, -16, sense),
             ("scan", 1.5, -17, scan), ("portal", 2.5, -11, portal),
             ("arrive", 1.7, -15, arrive), ("return", .8, -16, retract),
+            ("power", 1.48, -14, power), ("locate", .65, -18, locate),
+            ("seal", .48, -18, seal), ("unfold", .46, -18, unfold),
+            ("fire", 3.72, -16, fire),
+            ("snow", 15.4, -21, lambda s: altitude(s, True)),
+            ("sky", 15.4, -21, lambda s: altitude(s, False)),
             ("wind", 15.4, -21, waterfront)):
         scene = Scene(duration, name)
         design(scene)
-        scene.export(output / (name + ".wav"), peak, looping=name == "wind")
+        scene.export(output / (name + ".wav"), peak, looping=name in {"wind", "snow", "sky"})
 
 
 if __name__ == "__main__":

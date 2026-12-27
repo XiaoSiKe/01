@@ -145,6 +145,33 @@ class Library:
         groups["记忆"]=self.db.execute("SELECT count(*) FROM notes").fetchone()[0]
         return {"groups":groups,"count":sum(groups.values()),"passages":self.db.execute("SELECT count(*) FROM passage").fetchone()[0]}
 
+    def identity(self):
+        """Use only the configured display name and the indexed local card."""
+        def display(value,limit=24):
+            if not isinstance(value,str) or not re.fullmatch(r"[一-鿿A-Za-z0-9 ·._-]{1,32}",value.strip()):
+                return ""
+            return clean(value)[:limit]
+        nickname=display(self.cfg.get("nickname"))
+        byline=display(self.cfg.get("byline"))
+        role=display(self.cfg.get("role"),32)
+        path=str(self.root/"我的资料.md")
+        row=self.db.execute("""SELECT p.body FROM passage p JOIN source s ON p.path=s.path
+                  WHERE s.tag='个人' AND p.path=? ORDER BY p.rowid LIMIT 1""",(path,)).fetchone()
+        if row:
+            signed=re.search(r"(?:本人)?署名[是为 ]*([一-鿿a-zA-Z0-9]{1,16})(?:[，。 、]|$)",row[0])
+            if signed and not byline:byline=display(signed[1])
+            # Match a configured group, never display the whole paragraph.
+            for name in self.cfg.get("groups",{}):
+                if not role and display(name) and "发起并运营"+name in row[0]:
+                    role=display(name)+"发起人"
+        return dict(name=nickname or byline,byline=byline,role=role,card=bool(row))
+
+    def sections(self,path,limit=5):
+        rows=self.db.execute("""SELECT s.title,s.tag,p.path,p.body,p.heading
+                       FROM passage p JOIN source s ON p.path=s.path
+                       WHERE p.path=? ORDER BY p.rowid LIMIT ?""",(path,limit))
+        return [dict(row) for row in rows]
+
     def files(self,tag=None):
         return [dict(r) for r in self.db.execute("SELECT * FROM source WHERE ? IS NULL OR tag=? ORDER BY stamp DESC, title", (tag,tag))]
 

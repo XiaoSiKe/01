@@ -1,6 +1,6 @@
 """Exercise full native worker protocol with synthetic, non-personal speech offline."""
 from pathlib import Path
-import base64, json, os, subprocess, sys, tempfile
+import base64, json, os, subprocess, sys, tempfile, threading
 import numpy as np
 from voice import synth
 from clap import sample
@@ -9,6 +9,9 @@ class Client:
     def __init__(self,name,root):
         engine=Path(__file__).resolve().parents[1]/"Engine"
         self.child=subprocess.Popen([sys.executable,"-I","-B","-u",str(engine/name)],env={**os.environ,"ZERO_HOME":str(root)},stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+        self.timer=threading.Timer(160,self.child.kill)
+        self.timer.daemon=True
+        self.timer.start()
         self.recv("ready")
     def recv(self,goal):
         while True:
@@ -24,7 +27,8 @@ class Client:
         self.put(pcm=base64.b64encode((np.clip(samples,-1,1)*32767).astype("<i2").tobytes()).decode())
     def close(self):
         self.child.stdin.close()
-        assert self.child.wait(timeout=12)==0
+        try:assert self.child.wait(timeout=12)==0
+        finally:self.timer.cancel()
 
 def main():
     clients=[]
@@ -62,6 +66,40 @@ def main():
             reply=brain.recv('answer')
             assert reply['turn']==5 and len(reply["text"])>5 and not reply['items']
             print("Offline local model passed")
+            def heard(line):
+                ear.put(mode="active")
+                ear.audio(synth(line))
+                return ear.recv("ask")["text"]
+            def dialogue(line,turn):
+                brain.put(cmd="ask",text=heard(line),voice=True,turn=turn)
+                reply=brain.recv("answer")
+                assert reply["turn"]==turn
+                return reply["text"]
+            dialogue("这次对话的暗号是蓝色月亮。回答收到。",6)
+            assert "点" in dialogue("现在几点了？",7)
+            assert "蓝色月亮" in dialogue("刚才的暗号是什么？",8)
+            brain.put(cmd="ask",text="写一篇很长的散文。",voice=True,turn=9)
+            brain.recv("stream")
+            brain.put(cmd="cancel",turn=9)
+            brain.put(cmd="ask",text="现在几点了",voice=True,turn=10)
+            assert brain.recv("cancelled")["turn"]==9
+            assert brain.recv("answer")["turn"]==10
+            for turn in range(11,20):
+                brain.put(cmd="ask",text="现在几点了",voice=True,turn=turn)
+                assert brain.recv("answer")["turn"]==turn
+            brain.put(cmd="ask",text="刚才的暗号是什么",world="云港",turn=20)
+            assert "蓝色月亮" in brain.recv("answer")["text"]
+            brain.put(cmd="clear")
+            brain.recv("cleared")
+            brain.put(cmd="ask",text="刚才的暗号是什么",turn=21)
+            assert "蓝色月亮" not in brain.recv("answer")["text"]
+            print("Multi-turn voice, intervening actions, cancellation, travel and clear passed")
+            for line,expected in [("带我去雪山","雪山"),("下一站","下一站"),("放一场烟花","烟花"),("带我回去","回去")]:
+                assert expected in heard(line)
+            ear.put(mode="active")
+            ear.audio(synth("结束对话。"))
+            assert ear.recv("sleep")["explicit"]
+            print("Travel voice commands and explicit sleep passed")
         finally:
             for client in clients:client.close()
             (root/'models').unlink()
