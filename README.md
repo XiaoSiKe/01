@@ -1,4 +1,4 @@
-<h1 align="center"><img src="./mac/Web/mark.svg" width="48" alt="01"> 零一</h1>
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./mac/Web/mark.svg"><img src="./mac/Web/mark-black.svg" width="44" height="44" alt="零一玩家"></picture> 零一</h1>
 
 <p align="center">一声「零一」，或轻快地拍两下手。和 Mac 说话时，屏幕只留下声音的形状。</p>
 
@@ -7,7 +7,7 @@
 <p align="center"><img src="./assets/01/stage.jpg" width="860" alt="零一聆听时，银白与蓝紫的细线在黑底上沿涡旋舒展"></p>
 
 > [!IMPORTANT]
-> 零一 0.2 是 Apple Silicon Mac 上的本地语音助手。开启唤醒后，应用运行期间会使用麦克风，关闭窗口仍可通过菜单栏使用。唤醒词和拍手无法验证身份，旁人或扬声器也可能触发。公共场合请暂停唤醒。
+> 零一 0.2.1 是 Apple Silicon Mac 上的本地语音助手。开启唤醒后，应用运行期间会使用麦克风，关闭窗口仍可通过菜单栏使用。唤醒词和拍手无法验证身份，旁人或扬声器也可能触发。公共场合请暂停唤醒。
 >
 > 第一次安装会下载模型。日常对话、识别、检索与语音合成都在本机完成。无需配置云端 API。应用采用本机签名，未做 Apple 公证。
 
@@ -87,6 +87,8 @@ bash mac/build.sh "$TMPDIR/零一测试.app"
 测试使用临时数据、合成语音与模拟拍手信号，不替代真实房间的麦克风验收。若双拍不灵敏，请靠近默认麦克风，避开音乐、键盘声和过长的回声。全部 28 个模型文件的校验值见 [模型清单](./mac/models.lock.json)。
 
 ## 来源与许可
+
+应用图标采用[零一玩家（01PLAYER）](https://club.01aiedu.com/)的正式独立标识。品牌标识的使用授权与代码许可分开管理。
 
 本项目 Fork 自 [VIZOR Hermes Suite](https://github.com/sjq148632-ai/vizor-hermes-suite)，保留 [MIT 许可与署名](./LICENSE)。[玻璃环编译脚本](./mac/render_core.py) 从上游主题插件提取渲染器并调整材质与运动，语音识别复用 [SenseVoice 工作进程](./backend-plugins/jingzhao-voice/sensevoice_worker.py)。独立 Mac 应用、[光丝与白描](./mac/Web/field.js)、双拍控制和本机资料检索在此分支实现。上方图片截自本项目的渲染器。
 

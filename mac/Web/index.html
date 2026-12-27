@@ -6,6 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self' file:; connect-src 'none'; base-uri 'none'; object-src 'none'">
 <title>零一</title>
 <link href="style.css" rel="stylesheet">
+<link rel="preload" href="mark-black.svg" as="image">
 <script defer src="field.js"></script>
 <script defer src="app.js"></script>
 </head>
@@ -25,17 +26,20 @@
 <symbol id="film" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="4"/><path d="m10 8.5 5 3.5-5 3.5z"/></symbol>
 <symbol id="finder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
 <symbol id="paper" viewBox="0 0 24 24"><path d="M15 3H5v18h14V7l-4-4zM14 3v5h5M9 12h6M9 16h5"/></symbol>
-<symbol id="mac" viewBox="0 0 24 24"><rect x="2" y="3.5" width="20" height="14" rx="2.5"/><path d="M12 18v3m-4 0h8"/></symbol>
 <symbol id="wave" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-16v20m5-15v10m4-8v6"/></symbol>
 <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></symbol>
 <symbol id="open" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
 </defs>
 </svg>
-<div id="air"><canvas id="ink"></canvas><div class="kick"></div><div id="monogram"><img src="mark.svg" alt=""></div></div>
+<div id="air"><canvas id="ink"></canvas></div>
+<div id="intro" aria-hidden="true">
+  <div class="kick"></div>
+  <div id="monogram"><img class="player-mark" src="mark.svg" alt=""></div>
+</div>
 <header>
   <div id="drag"></div>
-  <div class="identity"><img src="mark.svg" alt="01">零一</div>
-  <div class="state"><i></i><span id="state">正在启动</span></div>
+  <div class="identity"><img class="player-mark" src="mark.svg" alt="零一玩家"><span>零一</span></div>
+  <div class="state" role="status"><i></i><span id="state">正在启动</span></div>
   <div class="tools">
     <button id="mood" title="切换光丝、白描与玻璃环" aria-label="更换形态"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path fill="currentColor" d="M12 3.4a8.6 8.6 0 0 0 0 17.2Z"/></svg></button>
     <button id="stageBtn" title="纯动效模式，Esc 返回" aria-label="纯动效"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></svg></button>
@@ -51,12 +55,9 @@
     <div class="orbit" aria-hidden="true">
       <canvas id="particles"></canvas><div class="marker"></div>
       <iframe id="glass" sandbox="allow-scripts" title="零一光环" tabindex="-1"></iframe>
-      <div id="beam"><div></div></div>
     </div>
     <button id="orb" aria-label="开始说话" title="点按开始说话，拖动旋转"></button>
-    <div class="dial left"><b></b><time id="clock"></time><small id="date"></small></div>
-    <div class="dial right"><b></b><div id="meter"></div><small id="listenState">初始连接</small></div>
-    <div class="welcome"><h1 id="greeting">你好。</h1><p id="subtitle">正在载入本机模型</p></div>
+    <div class="welcome"><h1 id="greeting">零一</h1><p id="subtitle">正在载入本机模型</p></div>
   </div>
   <div class="conversation">
     <div class="scroll" id="history" aria-label="本次对话" aria-live="polite"></div>
@@ -64,11 +65,6 @@
 </main>
 <button id="desk" aria-label="查看对话" title="查看对话">查看对话</button>
 <section class="dock">
-  <div class="ideas">
-    <button data-ask="找最近三条视频"><svg><use href="#film"/></svg>最近成片</button>
-    <button data-ask="查看我的文章"><svg><use href="#paper"/></svg>我的文章</button>
-    <button data-ask="电脑状态"><svg><use href="#mac"/></svg>电脑状态</button>
-  </div>
   <form id="form">
     <button type="button" id="listen" aria-label="开始说话" title="开始说话 ⌘J"><svg><use href="#wave"/></svg></button>
     <input id="question" placeholder="问零一，或说出要做的事…" aria-label="消息" maxlength="1800" autocomplete="off" spellcheck="false">
@@ -96,7 +92,7 @@
   <p>文字输入默认静音。点击回复旁的喇叭可朗读。⌘J 开始说话，⌘. 停止，⌘N 清空当前对话。关闭窗口后仍可通过菜单栏使用，⌘Q 完全退出。</p>
   <p>语音与模型运行在本机。唤醒词不能验证身份，旁人也能叫醒零一。只开放指定应用、文件与计时等操作。资料库收录的文本可用于回答，视频只索引名称与路径。</p>
   <p>在资料库的「本机目录」编辑 sources.json，再点击刷新。对话不写入历史文件，明确说「记住」的内容可在「记忆」中移除。</p>
-  <small>01 · 0.2.0　 / 　基于 VIZOR Hermes Suite · MIT</small>
+  <small>零一 0.2.1　·　零一玩家 / 01PLAYER　·　基于 VIZOR Hermes Suite · MIT</small>
 </dialog>
 </body>
 </html>
