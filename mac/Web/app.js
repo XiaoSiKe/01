@@ -9,11 +9,10 @@ const svg=id=>{
  use.setAttribute('href','#'+id);n.append(use);return n
 };
 const input=$('#question'),messages=$('#history'),glass=$('#glass'),library=$('#library');
-const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let phase='idle',mic='loading',ready=false,speak=true,visible=true,model=false;
 let live=false,name='',level=0,stats={},active=null,toastTimeout,timerEnd=0,err='';
-let group='',rows=[],streaming=false,rotation=false;
-let theme=0,pure=false,autoHide=false,blastTimer;
+let group='',rows=[],streaming=false;
+let theme=0,pure=false,blastTimer;
 let field;
 try{field=makeField($('#ink'))}catch(e){console.warn(e.message)}
 if(!field)theme=2;
@@ -23,41 +22,29 @@ function toast(text){
  clearTimeout(toastTimeout);$('#toast').textContent=text;$('#toast').hidden=false;
  toastTimeout=setTimeout(()=>$('#toast').hidden=true,3500)
 }
+let timerTick;
 function clock(){
- const now=new Date();
- $('#clock').textContent=now.toLocaleTimeString('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit'});
- $('#date').textContent=now.toLocaleDateString('zh-CN',{month:'short',day:'numeric',weekday:'short'});
- $('#timer').hidden=Date.now()>=timerEnd;
- const secs=Math.max(0,Math.ceil((timerEnd-Date.now())/1000));
- $('#timer').textContent='计时  '+String(Math.floor(secs/60)).padStart(2,'0')+' : '+String(secs%60).padStart(2,'0')
+ clearTimeout(timerTick);
+ const timer=$('#timer'),seconds=Math.ceil((timerEnd-Date.now())/1000);
+ timer.hidden=seconds<=0;
+ if(timer.hidden)return;
+ timer.textContent='计时  '+String(Math.floor(seconds/60)).padStart(2,'0')+' : '+String(seconds%60).padStart(2,'0');
+ timerTick=setTimeout(clock,1000);
 }
-clock();setInterval(clock,1000);
-const meter=Array.from({length:21},()=>$('#meter').appendChild(el('span')));
 function gain(v){
  level=v;
- for(let i=0;i<meter.length;i++){
-  const amp=(Math.sin(i*.91+Date.now()*.013)*.35+.65)*Math.sin(Math.PI*i/20);
-  meter[i].style.height=(2+amp*Math.min(23,level*40))+'px'
- }
- $('#beam').style.setProperty('--lift',1+(phase==='listening'?level*.38:0));
  if(phase==='listening'&&v>.04)core({keyVib:v*.6})
 }
-function greeting(){
- const h=new Date().getHours();
- return (h<5?'夜深了':h<11?'早上好':h<14?'中午好':h<18?'下午好':'晚上好')+(name?'，'+name:'')+'。'
-}
 function sync(){
- const chat=document.body.classList.contains('chat');
  const on=mic==='on';
  const waiting=mic==='waiting',denied=mic==='denied';
  const state=({idle:on?'等待唤醒':'文字模式',listening:'正在听',thinking:'正在思考',speaking:'正在回答'})[phase];
  document.body.dataset.phase=phase;
  document.body.classList.toggle('mic-on',on);
  $('#state').textContent=!host?'本机模式':!ready?'正在启动':state;
- $('#listenState').textContent=on?'本机麦克风':denied?'未授权':'语音已暂停';
- $('#greeting').textContent=phase==='listening'?'我在听。':phase==='speaking'?'正在回答':phase==='thinking'?'想一想…':chat?'零一':greeting();
+ $('#greeting').textContent=phase==='listening'?'我在听。':phase==='speaking'?'正在回答':phase==='thinking'?'想一想…':'零一';
  let hint=on?'说「零一」或拍两下手':waiting?'请在系统弹窗中允许麦克风访问':denied?'点左下角授权麦克风，或直接打字':mic==='off'?'点左下角开启语音唤醒':'正在连接本机语音';
- if(phase==='idle'&&on&&ready&&!chat)hint='说「零一」或拍两下手';if(!host)hint="零一";else if(!ready)hint='正在载入本机模型';
+ if(!host)hint="零一";else if(!ready)hint='正在载入本机模型';
  if(phase==='listening')hint='说完停顿片刻即可';
  if(phase==='speaking'||phase==='thinking')hint='按 Esc 停止';
  if(mic==='error')hint='点左下角重试，或输入文字';
@@ -104,6 +91,7 @@ function pureMode(value,blast=false){
    input.blur();
    document.querySelectorAll('dialog[open]').forEach(d=>d.close())
  }else if(messages.children.length)document.body.classList.add('chat');
+ if(!value){clearTimeout(blastTimer);document.body.classList.remove('bang')}
  if(blast){
    document.body.classList.remove('bang');void document.body.offsetWidth;document.body.classList.add('bang');
    field?.trigger();core({impulse:true});clearTimeout(blastTimer);
@@ -137,10 +125,9 @@ orb.onpointermove=e=>{
  if(!drag)return;
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  drag={x:e.clientX,y:e.clientY,d:drag.d+Math.abs(dx)+Math.abs(dy)};
- if(drag.d>4){field?.drag(dx,dy);core({dragDx:dx,dragDy:dy});document.body.classList.add('turned');clearTimeout(rotation)}
+ if(drag.d>4){field?.drag(dx,dy);core({dragDx:dx,dragDy:dy});}
 };
-orb.onpointerup=()=>{rotation=setTimeout(()=>document.body.classList.remove('turned'),1600)};
-orb.onpointercancel=()=>{drag=null;document.body.classList.remove('turned')};
+orb.onpointercancel=()=>{drag=null};
 orb.onclick=e=>{if(!e.detail||!drag||drag.d<=4)post(phase==='idle'?'talk':'stop');drag=null};
 function constellation(){
  const c=$('#particles'),g=c.getContext('2d'),ratio=Math.min(2,devicePixelRatio);
@@ -183,7 +170,6 @@ $('#helpBtn').onclick=()=>$('#guide').showModal();
 $('#rootBtn').onclick=()=>post('root');
 $('#refreshBtn').onclick=()=>{post('refresh');$('#counts').textContent='正在核对资料变化…'};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-document.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>ask(b.dataset.ask));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if(!document.querySelector('dialog[open]'))core({paused:!visible||theme!==2||journey.active})}));
 for(const s of ['帮我找最近三条视频','打开第一个','打开计算器','三分钟倒计时','记住我喜欢…','你记住了什么','我是谁？','现在几点了？']){
  const b=el('button','',s);b.onclick=()=>{$('#guide').close();input.value=s.replace('…','');input.focus()};$('#examples').append(b)
@@ -207,7 +193,7 @@ function fileRow(item,idx){
 function message(question,text){
  const wrap=el('article',question?'message question':'message');
  const meta=el('div','meta');
- if(!question){const mark=el('img');mark.src='mark.svg';mark.alt='零一';meta.append(mark)}
+ if(!question){const mark=el('img');mark.className='player-mark';mark.src='mark.svg';mark.alt='';meta.append(mark)}
  meta.append(el('span','',question?(name||'你'):'零一'));
  const body=el('div','copy',text);
  wrap.append(meta,body);messages.append(wrap);return wrap

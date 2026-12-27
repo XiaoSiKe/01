@@ -4,6 +4,21 @@
 const W=560,H=700,TAU=2*Math.PI;
 const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
 const wave=(x,t)=>Math.sin(22*x-t*3.2)*Math.cos(9*x+t*2.25)*Math.sin(Math.PI*x);
+// Use the exact header geometry in Canvas. No file-origin texture reads during PNG export.
+const outline=document.getElementById('playerOutline');
+const segments=outline.transform.baseVal;
+let matrix=new DOMMatrix();
+for(let i=0;i<segments.numberOfItems;i++)matrix=matrix.multiply(segments.getItem(i).matrix);
+const emblem=new Path2D();
+emblem.addPath(new Path2D(outline.getAttribute('d')),matrix);
+function paintMark(g,light){
+ g.save();
+ g.translate(29,18);
+ g.scale(56/256,56/256);
+ g.fillStyle=light?'#000000':'#ffffff';
+ g.fill(emblem);
+ g.restore()
+}
 function surface(scale){
  const c=document.createElement('canvas');c.width=W*scale;c.height=H*scale;
  const g=c.getContext('2d');g.scale(scale,scale);return {c,g};
@@ -44,7 +59,8 @@ function paint(g,id,settings,sec,audio){
    box(x-3,y-3,6,6,a)
  }
  g.save();g.globalAlpha*=content;
- label('01',38,60,32,a,'left',700);box(90,39,2,22,edge,.58);
+ if(open>.999)paintMark(g,ink);
+ box(92,35,1,22,edge,.58);
  label(id?'VOICE   /   RESPONSE':'WORLD   /   APPROACH',106,55,17,dim);
  label(id?'02':'01',517,56,19,blue,'right');box(38,79,484,1,edge,.6);
  label(id?'声纹分析':'目的地',38,120,19,dim);
@@ -112,7 +128,7 @@ function paint(g,id,settings,sec,audio){
   h=3+Math.min(44,h);
   box(39+u*480,598-h/2,2.2,h,id?(u>.85?lilac:blue):(u<=progress?blue:edge),id?.89:u<=progress?1:.39)
  }
- box(38,640,484,1,edge,.55);label('LINGYI   /   VIRTUAL DISPLAY',38,668,13,dim);
+ box(38,640,484,1,edge,.55);label('01PLAYER   /   VIRTUAL DISPLAY',38,668,13,dim);
  label('T + '+Math.max(0,t).toFixed(2).padStart(5,'0'),521,668,13,dim,'right');
  g.restore();
  const flash=1-ease(Math.abs(t-.73)/.24);

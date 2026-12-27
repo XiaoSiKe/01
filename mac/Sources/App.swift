@@ -165,6 +165,15 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
         bar.addItem(withTitle:"编辑",action:nil,keyEquivalent:"").submenu=edit
         NSApp.mainMenu=bar
         status=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+        if let button=status.button,
+           let url=Bundle.main.url(forResource:"MenuMarkTemplate",withExtension:"png"),
+           let image=NSImage(contentsOf:url) {
+            image.size = NSSize(width:22,height:22)
+            image.isTemplate = true
+            button.image = image
+            button.imagePosition = .imageLeading
+            button.setAccessibilityLabel("零一")
+        }
         let menu=NSMenu()
         menu.addItem(item("打开零一",#selector(present)))
         menu.addItem(item("开始说话",#selector(talk)))
@@ -198,7 +207,8 @@ final class LingYi: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptM
     }
     private func updateMenu(){
         micMenu.state=wantsVoice ? .on:.off
-        status.button?.title = micState=="on" ? "01 ◦" : "01"
+        let label = status.button?.image == nil ? "零一" : ""
+        status.button?.title = label + (micState=="on" ? "◦" : "")
         status.button?.toolTip = micState=="on" ? "零一 · 本机语音唤醒已开启" : "零一 · 麦克风未开启"
     }
     @objc func changeMood(){theme((mood+1)%3)}
